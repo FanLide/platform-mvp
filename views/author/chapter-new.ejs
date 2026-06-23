@@ -1,0 +1,23 @@
+<%- include('../partials/header', { pageTitle: '上传作品内容', useRichTextEditor: true, noindex: true }) %>
+<form class="form" method="post" action="/author/work/<%= work.id %>/chapter" enctype="multipart/form-data">
+  <h1>上传章节 / 短视频</h1>
+  <p class="muted">作品：<%= work.title %></p>
+  <% if (error) { %><div class="err"><%= error %></div><% } %>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <label>标题 *</label><input name="title" required />
+  <label>序号（数字，决定排序）</label><input name="index" type="number" value="0" />
+
+  <% if (canUploadNovel) { %>
+    <label>小说正文（Markdown）</label>
+    <textarea name="text" class="markdown-editor" placeholder="在此写小说正文…"></textarea>
+    <label>章节配图（可多选）</label><input type="file" name="images" accept="image/*" multiple />
+    <label>有声版（可选 mp3/m4a）</label><input type="file" name="audio" accept="audio/*" />
+  <% } %>
+
+  <% if (canUploadVideo) { %>
+    <label>短视频（可选 mp4；视频作者必填）</label><input type="file" name="video" accept="video/*" />
+  <% } %>
+
+  <p style="margin-top:16px"><button class="btn primary">保存内容</button> <a class="btn ghost" href="/author">取消</a></p>
+</form>
+<%- include('../partials/footer', { useRichTextEditor: true }) %>

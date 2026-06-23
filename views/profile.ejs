@@ -1,0 +1,60 @@
+<%- include('partials/header', { pageTitle: t('page_profile') + ' · 物語ライブラリ', noindex: true }) %>
+
+<h1 style="margin-bottom:24px"><%= t('page_profile') %></h1>
+
+<% if (msg) { %>
+  <p style="color:var(--ok);font-size:14px;margin-bottom:16px"><%= t(msg) %></p>
+<% } %>
+<% if (error) { %>
+  <p class="err"><%= t(error) %></p>
+<% } %>
+
+<div style="max-width:480px">
+  <div class="panel">
+    <h2 style="font-size:15px;margin-top:0"><%= t('invite_code') %></h2>
+    <p class="muted" style="font-size:13px"><%= t('invite_code_hint') %></p>
+    <input value="<%= fullUser && fullUser.inviteCode ? fullUser.inviteCode : '' %>" readonly onclick="this.select()" style="width:100%;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text)">
+  </div>
+
+  <div class="panel">
+    <h2 style="font-size:15px;margin-top:0"><%= t('creator_apply') %></h2>
+    <% if (authorApplication) { %>
+      <p class="muted">申请状态：<span class="tag"><%= authorApplication.status %></span></p>
+      <p class="muted">类型：<%= ({ novel:'小说作者', video:'视频作者', both:'小说 + 视频作者' })[authorApplication.authorType] || '未填写' %></p>
+      <p class="muted">题材：<%= (authorApplication.genres || []).map(function(g){ return ({ fantasy:'奇幻', romance:'恋爱', history:'历史', 'sci-fi':'科幻', mystery:'悬疑', horror:'恐怖', 'slice-of-life':'日常', business:'商业', education:'知识/教育', other:'其他' })[g] || g }).join('、') || '未填写' %></p>
+      <% if (authorApplication.status === 'approved') { %>
+        <a class="btn primary" href="/author">进入作者工作台</a>
+      <% } %>
+      <a class="btn ghost" href="/creator/apply">更新申请</a>
+    <% } else { %>
+      <% if (fullUser && fullUser.authorProfile && fullUser.authorProfile.status === 'draft') { %>
+        <p class="muted">已保存注册时选择的作者意向，可继续提交完整申请。</p>
+      <% } %>
+      <p class="muted">申请通过后，可开放作者上传自己的书籍、有声作品或短视频。</p>
+      <a class="btn primary" href="/creator/apply"><%= t('creator_apply') %></a>
+    <% } %>
+  </div>
+
+  <h2 style="font-size:15px;margin-bottom:4px"><%= t('profile_section_info') %></h2>
+  <p class="muted" style="font-size:13px;margin-bottom:8px"><%= currentUser.email %></p>
+  <form class="form" method="post" action="/profile/name">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label><%= t('label_new_name') %></label>
+    <input type="text" name="name" value="<%= currentUser.name %>" required maxlength="60" />
+    <p style="margin-top:12px"><button class="btn primary" type="submit"><%= t('btn_save') %></button></p>
+  </form>
+
+  <hr style="margin:28px 0;border:none;border-top:1px solid var(--line)" />
+
+  <h2 style="font-size:15px;margin-bottom:8px"><%= t('profile_section_password') %></h2>
+  <form class="form" method="post" action="/profile/password">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label><%= t('label_current_password') %></label>
+    <input type="password" name="currentPassword" required autocomplete="current-password" />
+    <label><%= t('label_new_password') %></label>
+    <input type="password" name="newPassword" required minlength="8" autocomplete="new-password" />
+    <p style="margin-top:12px"><button class="btn primary" type="submit"><%= t('btn_save') %></button></p>
+  </form>
+</div>
+
+<%- include('partials/footer') %>

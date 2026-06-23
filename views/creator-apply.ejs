@@ -1,0 +1,49 @@
+<%- include('partials/header', { pageTitle: '申请成为作者', noindex: true }) %>
+
+<form class="form" method="post" action="/creator/apply">
+  <h1>申请成为作者</h1>
+  <p class="muted">通过后可开放作者上传入口，用于提交自己的书籍、有声内容或短视频。</p>
+  <% if (existing) { %>
+    <div class="panel muted">当前申请状态：<span class="tag"><%= existing.status %></span></div>
+  <% } %>
+  <% if (error) { %><div class="err"><%= error %></div><% } %>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <label>作者名 *</label>
+  <input name="displayName" value="<%= existing ? existing.displayName : (fullUser.authorProfile && fullUser.authorProfile.displayName ? fullUser.authorProfile.displayName : currentUser.name) %>" required maxlength="80">
+  <% const selectedType = existing ? existing.authorType : (fullUser.authorProfile && fullUser.authorProfile.authorType); %>
+  <% const selectedGenres = existing ? (existing.genres || []) : ((fullUser.authorProfile && fullUser.authorProfile.genres) || []); %>
+  <% const selectedAge = existing ? existing.ageRange : (fullUser.authorProfile && fullUser.authorProfile.ageRange); %>
+  <label>作者类型 *</label>
+  <select name="authorType" required>
+    <option value="">请选择</option>
+    <option value="novel" <%= selectedType==='novel'?'selected':'' %>>小说作者</option>
+    <option value="video" <%= selectedType==='video'?'selected':'' %>>视频作者</option>
+    <option value="both" <%= selectedType==='both'?'selected':'' %>>小说 + 视频作者</option>
+  </select>
+  <label>题材方向 *（最多选 5 个）</label>
+  <div class="check-grid">
+    <% (authorGenres || []).forEach(function(g){ %>
+      <label><input type="checkbox" name="genres" value="<%= g %>" <%= selectedGenres.includes(g)?'checked':'' %>> <%= ({ fantasy:'奇幻', romance:'恋爱', history:'历史', 'sci-fi':'科幻', mystery:'悬疑', horror:'恐怖', 'slice-of-life':'日常', business:'商业', education:'知识/教育', other:'其他' })[g] || g %></label>
+    <% }) %>
+  </div>
+  <label>年龄段 *</label>
+  <select name="ageRange" required>
+    <option value="">请选择</option>
+    <option value="under18" <%= selectedAge==='under18'?'selected':'' %>>18 岁以下</option>
+    <option value="18-24" <%= selectedAge==='18-24'?'selected':'' %>>18-24</option>
+    <option value="25-34" <%= selectedAge==='25-34'?'selected':'' %>>25-34</option>
+    <option value="35-44" <%= selectedAge==='35-44'?'selected':'' %>>35-44</option>
+    <option value="45plus" <%= selectedAge==='45plus'?'selected':'' %>>45 岁以上</option>
+    <option value="prefer-not" <%= selectedAge==='prefer-not'?'selected':'' %>>不愿透露</option>
+  </select>
+  <label>作者简介 / 创作方向 *</label>
+  <textarea name="bio" required placeholder="例如：历史穿越、有声故事、短剧脚本、角色短视频等。"><%= existing ? existing.bio : (fullUser.authorProfile && fullUser.authorProfile.bio ? fullUser.authorProfile.bio : '') %></textarea>
+  <label>样稿或作品链接（可选）</label>
+  <input name="sampleUrl" value="<%= existing ? existing.sampleUrl : (fullUser.authorProfile && fullUser.authorProfile.sampleUrl ? fullUser.authorProfile.sampleUrl : '') %>" placeholder="https://...">
+  <p style="margin-top:16px">
+    <button class="btn primary">提交申请</button>
+    <a class="btn ghost" href="/profile">返回个人资料</a>
+  </p>
+</form>
+
+<%- include('partials/footer') %>

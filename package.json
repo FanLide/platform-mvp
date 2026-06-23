@@ -1,0 +1,29 @@
+{
+  "name": "content-platform-mvp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "内容平台 MVP：小说/有声/视频 + 注册 + 后台上传（支付占位）",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test tests/mvp.test.js",
+    "backup": "node scripts/backup-data.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "easymde": "^2.21.0",
+    "ejs": "^3.1.10",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "marked": "^12.0.2",
+    "multer": "^1.4.5-lts.1"
+  },
+  "devDependencies": {
+    "supertest": "^7.2.2"
+  }
+}

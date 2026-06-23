@@ -1,0 +1,22 @@
+<%- include('partials/header', { pageTitle: pageTitle, metaDesc: metaDesc, canonical: canonical }) %>
+
+<h1><%= t('section_shorts') %></h1>
+<p class="muted">短视频区独立展示作品对应的视频内容，阅读和听书请进入有声书区。</p>
+
+<div class="grid">
+  <% shorts.forEach(function(item){ %>
+    <a class="card" href="/short/<%= item.ch.id %>">
+      <div class="cover" style="aspect-ratio:9/16">
+        <% if (item.work.cover) { %><img src="<%= item.work.cover %>" alt=""><% } else { %><span>Short</span><% } %>
+      </div>
+      <div class="body">
+        <h3><%= item.ch.title %></h3>
+        <p class="muted" style="font-size:13px;margin:4px 0"><%= item.work.title %></p>
+        <span class="pill <%= item.ch.access %>"><%= item.ch.access==='FREE'?t('access_free'):(item.ch.access==='LOGIN'?t('access_login_label'):t('access_paid_label')) %></span>
+      </div>
+    </a>
+  <% }) %>
+</div>
+<% if (!shorts.length) { %><div class="panel muted">暂无短视频。</div><% } %>
+
+<%- include('partials/footer') %>

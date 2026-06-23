@@ -1,0 +1,19 @@
+<%- include('../partials/header', { pageTitle: '新建作品' }) %>
+<form class="form" method="post" action="/admin/work" enctype="multipart/form-data">
+  <h1>新建作品</h1>
+  <% if (error) { %><div class="err"><%= error %></div><% } %>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <label>标题 *</label><input name="title" required />
+  <label>slug（网址用，英文/数字） *</label><input name="slug" placeholder="honnoji" required />
+  <label>题材</label><input name="genre" placeholder="历史穿越" />
+  <label>内容语言</label>
+  <select name="lang">
+    <option value="ja">日本語（日语）</option>
+    <option value="zh">中文</option>
+    <option value="en">English</option>
+  </select>
+  <label>简介</label><textarea name="synopsis"></textarea>
+  <label>封面图（可选）</label><input type="file" name="cover" accept="image/*" />
+  <p style="margin-top:16px"><button class="btn primary">保存</button> <a class="btn ghost" href="/admin">取消</a></p>
+</form>
+<%- include('../partials/footer') %>

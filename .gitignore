@@ -1,0 +1,7 @@
+node_modules/
+data/db.json
+data/backups/
+public/uploads/*
+!public/uploads/.gitkeep
+.DS_Store
+*.log

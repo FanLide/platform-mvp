@@ -1,0 +1,29 @@
+<%- include('partials/header', { pageTitle: t('page_library') }) %>
+<h1><%= t('page_library') %></h1>
+<% if (items.length === 0) { %>
+  <div class="panel"><%= t('library_empty') %> <a href="/"><%= t('library_empty_link') %></a> <%= t('library_empty_suffix') %></div>
+<% } else { %>
+<div class="grid">
+  <% items.forEach(function(item){ var w = item.work; %>
+    <div class="card" style="display:flex;flex-direction:column">
+      <a href="/work/<%= w.slug %>" style="text-decoration:none;color:inherit;display:contents">
+        <div class="cover"><% if (w.cover) { %><img src="<%= w.cover %>"><% } else { %><span><%= t('no_cover') %></span><% } %></div>
+        <div class="body" style="flex:1">
+          <h3><%= w.title %></h3>
+          <span class="tag"><%= w.genre || t('uncategorized') %></span>
+          <% if (item.resume) { %>
+            <div style="margin-top:6px;font-size:12px;color:var(--accent)"><%= t('last_read') %><%= item.resume.title %></div>
+          <% } %>
+        </div>
+      </a>
+      <div style="padding:0 12px 12px;display:flex;gap:8px">
+        <% if (item.resume) { %>
+          <a class="btn sm primary" href="/chapter/<%= item.resume.id %>"><%= t('btn_continue') %></a>
+        <% } %>
+        <a class="btn sm ghost" href="/work/<%= w.slug %>"><%= t('btn_details') %></a>
+      </div>
+    </div>
+  <% }) %>
+</div>
+<% } %>
+<%- include('partials/footer') %>

@@ -1,0 +1,46 @@
+<%- include('../partials/header', { pageTitle: '编辑章节', useRichTextEditor: true }) %>
+<form class="form" method="post" action="/admin/chapter/<%= ch.id %>/edit" enctype="multipart/form-data">
+  <h1>编辑章节</h1>
+  <p class="muted">作品：<%= work.title %></p>
+  <% if (error) { %><div class="err"><%= error %></div><% } %>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <label>章节标题 *</label><input name="title" value="<%= ch.title %>" required />
+  <label>序号（数字，决定排序）</label><input name="index" type="number" value="<%= ch.index %>" />
+  <label>访问级别</label>
+  <select name="access">
+    <option value="FREE" <%= ch.access==='FREE'?'selected':'' %>>免费（所有人）</option>
+    <option value="LOGIN" <%= ch.access==='LOGIN'?'selected':'' %>>登录可见</option>
+    <option value="PAID" <%= ch.access==='PAID'?'selected':'' %>>会员专属（付费占位）</option>
+  </select>
+  <label>正文（支持 Markdown：# 标题、> 引用、**加粗** 等）</label>
+  <textarea name="text" class="markdown-editor"><%= ch.variants.text || '' %></textarea>
+  <label>章节配图（新增上传会追加到现有配图）</label>
+  <% if (ch.variants.imageUrls && ch.variants.imageUrls.length) { %>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">
+      当前 <%= ch.variants.imageUrls.length %> 张配图
+      &nbsp;<label style="margin:0"><input type="checkbox" name="clearImages" value="1"> 清除现有配图</label>
+    </div>
+  <% } %>
+  <input type="file" name="images" accept="image/*" multiple />
+  <label>有声版（重新上传可替换；留空保持原文件）</label>
+  <% if (ch.variants.audioUrl) { %>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">
+      当前文件：<code><%= ch.variants.audioUrl %></code>
+      &nbsp;<label style="margin:0"><input type="checkbox" name="clearAudio" value="1"> 清除音频</label>
+    </div>
+  <% } %>
+  <input type="file" name="audio" accept="audio/*" />
+  <label>视频版（留空保持原文件）</label>
+  <% if (ch.variants.videoUrl) { %>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">
+      当前文件：<code><%= ch.variants.videoUrl %></code>
+      &nbsp;<label style="margin:0"><input type="checkbox" name="clearVideo" value="1"> 清除视频</label>
+    </div>
+  <% } %>
+  <input type="file" name="video" accept="video/*" />
+  <p style="margin-top:16px">
+    <button class="btn primary">保存章节</button>
+    <a class="btn ghost" href="/admin">取消</a>
+  </p>
+</form>
+<%- include('../partials/footer', { useRichTextEditor: true }) %>

@@ -1,0 +1,74 @@
+<%- include('../partials/header', { pageTitle: '作者工作台', noindex: true }) %>
+
+<div class="row" style="justify-content:space-between;margin-top:20px">
+  <h1 style="margin:0">作者工作台</h1>
+  <a class="btn primary" href="/author/work/new">+ 新建作品</a>
+</div>
+
+<% const STATUS_LABEL = { draft:'草稿', pending_review:'待审核', serializing:'已发布', completed:'已完结', unlisted:'已下架' }; %>
+<% works.forEach(function(w){ var chs = chaptersOf(w.id); %>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div>
+        <strong><%= w.title %></strong>
+        <span class="muted">/<%= w.slug %></span>
+        <span class="tag"><%= STATUS_LABEL[w.status] || w.status %></span>
+        <% if (w.reviewNote) { %><p class="muted" style="margin:4px 0 0">审核备注：<%= w.reviewNote %></p><% } %>
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <% if (w.status === 'draft' || w.status === 'pending_review') { %>
+          <a class="btn sm ghost" href="/author/work/<%= w.id %>/edit">编辑作品</a>
+          <a class="btn sm" href="/author/work/<%= w.id %>/chapter/new">+ 上传章节 / 短视频</a>
+        <% } %>
+        <% if (w.status === 'draft' && chs.length) { %>
+          <form method="post" action="/author/work/<%= w.id %>/submit">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn sm primary">提交审核</button>
+          </form>
+        <% } %>
+        <% if (w.status === 'draft' || w.status === 'pending_review') { %>
+          <form method="post" action="/author/work/<%= w.id %>/delete"
+                onsubmit="return confirm('删除《<%= w.title %>》及其所有内容？')">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn sm ghost" style="color:#dc2626">删除作品</button>
+          </form>
+        <% } %>
+      </div>
+    </div>
+    <table style="margin-top:10px">
+      <thead><tr><th>#</th><th>标题</th><th>载体</th><th>访问</th><th></th></tr></thead>
+      <tbody>
+      <% chs.forEach(function(c){ %>
+        <tr>
+          <td><%= c.index %></td>
+          <td><a href="/chapter/<%= c.id %>"><%= c.title %></a></td>
+          <td>
+            <% if(c.variants.text){ %><span title="文字">📄</span><% } %>
+            <% if(c.variants.audioUrl){ %><span title="音频">🎧</span><% } %>
+            <% if(c.variants.videoUrl){ %><span title="视频">🎬</span><% } %>
+          </td>
+          <td><span class="pill <%= c.access %>"><%= c.access %></span></td>
+          <td>
+            <% if (w.status === 'draft' || w.status === 'pending_review') { %>
+              <div class="row">
+                <a class="btn sm ghost" href="/author/chapter/<%= c.id %>/edit">编辑</a>
+                <form method="post" action="/author/chapter/<%= c.id %>/delete"
+                      onsubmit="return confirm('删除「<%= c.title %>」？')">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="btn sm ghost" style="color:#dc2626">删除</button>
+                </form>
+              </div>
+            <% } else if (w.status === 'serializing' || w.status === 'completed') { %>
+              <a class="btn sm ghost" href="/author/chapter/<%= c.id %>/revision/new">提交改稿</a>
+            <% } %>
+          </td>
+        </tr>
+      <% }) %>
+      <% if (!chs.length) { %><tr><td colspan="5" class="muted">暂无内容。</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+<% }) %>
+<% if (!works.length) { %><div class="panel muted">还没有作品，先新建一个作品。</div><% } %>
+
+<%- include('../partials/footer') %>

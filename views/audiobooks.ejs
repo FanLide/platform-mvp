@@ -1,0 +1,22 @@
+<%- include('partials/header', { pageTitle: pageTitle, metaDesc: metaDesc, canonical: canonical }) %>
+
+<h1><%= t('section_audiobooks') %></h1>
+<p class="muted">支持文字阅读、有声播放和章节配图。短视频内容在独立专区观看。</p>
+
+<div class="grid">
+  <% works.forEach(function(w){ %>
+    <a class="card" href="/work/<%= w.slug %>">
+      <div class="cover">
+        <% if (w.cover) { %><img src="<%= w.cover %>" alt=""><% } else { %><span><%= t('no_cover') %></span><% } %>
+      </div>
+      <div class="body">
+        <h3><%= w.title %></h3>
+        <div class="row"><span class="tag"><%= w.genre || t('uncategorized') %></span></div>
+        <p class="muted" style="font-size:13px;margin:8px 0 0;max-height:3.4em;overflow:hidden"><%= w.synopsis %></p>
+      </div>
+    </a>
+  <% }) %>
+</div>
+<% if (!works.length) { %><div class="panel muted">暂无有声书作品。</div><% } %>
+
+<%- include('partials/footer') %>

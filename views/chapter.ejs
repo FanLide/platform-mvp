@@ -1,0 +1,62 @@
+<%- include('partials/header', { pageTitle: ch.title }) %>
+
+<p style="margin-top:20px"><a class="muted" href="/work/<%= work.slug %>">← <%= work.title %></a></p>
+<h1><%= ch.title %></h1>
+
+<% if (!access.allowed) { %>
+  <div class="paywall">
+    <% if (access.reason === 'login') { %>
+      <h2 style="border:none;justify-content:center">🔒 <%= t('login_required_title') %></h2>
+      <a class="btn primary" href="/login?next=/chapter/<%= ch.id %>"><%= t('btn_login_read') %></a>
+    <% } else { %>
+      <h2 style="border:none">🔒 <%= t('member_only_title') %></h2>
+      <p class="muted"><%= t('member_coming_soon') %></p>
+      <a class="btn" href="/payment"><%= t('btn_member_info') %></a>
+    <% } %>
+  </div>
+<% } else { %>
+
+  <% if (ch.variants.videoUrl) { %>
+    <p><a class="btn ghost" href="/short/<%= ch.id %>"><%= t('open_short_video') %></a></p>
+  <% } %>
+
+  <div class="reader-shell">
+    <div class="reader-tabs">
+      <% if (textHtml) { %><button class="reader-tab active" type="button" data-reader-tab="text"><%= t('reader_tab_text') %></button><% } %>
+      <% if (ch.variants.audioUrl) { %><button class="reader-tab <%= textHtml ? '' : 'active' %>" type="button" data-reader-tab="audio"><%= t('reader_tab_audio') %></button><% } %>
+    </div>
+
+    <% if (ch.variants.audioUrl) { %>
+      <section class="reader-pane <%= textHtml ? '' : 'active' %>" data-reader-pane="audio">
+        <audio controls preload="metadata" data-progress data-variant="audio" data-chapter="<%= ch.id %>" data-resume="<%= mediaProgress %>">
+          <source src="<%= ch.variants.audioUrl %>">您的浏览器不支持音频播放。
+        </audio>
+      </section>
+    <% } %>
+
+    <% if (ch.variants.imageUrls && ch.variants.imageUrls.length) { %>
+      <div class="chapter-images">
+        <% ch.variants.imageUrls.forEach(function(url){ %>
+          <img src="<%= url %>" alt="">
+        <% }) %>
+      </div>
+    <% } %>
+
+    <% if (textHtml) { %>
+      <section class="reader-pane active" data-reader-pane="text">
+        <div class="reader" id="reader-text" data-chapter="<%= ch.id %>" data-resume="<%= textProgress %>"><%- textHtml %></div>
+      </section>
+    <% } %>
+  </div>
+
+  <% if (!textHtml && !ch.variants.audioUrl) { %>
+    <p class="muted"><%= t('no_content') %></p>
+  <% } %>
+<% } %>
+
+<div class="row" style="justify-content:space-between;margin-top:30px">
+  <% if (prev) { %><a class="btn sm" href="/chapter/<%= prev.id %>"><%= t('prev_chapter') %></a><% } else { %><span></span><% } %>
+  <% if (next) { %><a class="btn sm" href="/chapter/<%= next.id %>"><%= t('next_chapter') %></a><% } else { %><span></span><% } %>
+</div>
+
+<%- include('partials/footer') %>

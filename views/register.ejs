@@ -1,0 +1,45 @@
+<%- include('partials/header', { pageTitle: t('page_register') }) %>
+<form class="form" method="post" action="/register">
+  <h1><%= t('page_register') %></h1>
+  <% if (error) { %><div class="err"><%= error %></div><% } %>
+  <input type="hidden" name="next" value="<%= next %>" />
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+  <label><%= t('label_email') %></label><input name="email" type="email" required />
+  <label><%= t('label_name') %></label><input name="name" type="text" />
+  <label><%= t('label_invite_code') %></label><input name="inviteCode" type="text" value="<%= typeof inviteCode !== 'undefined' ? inviteCode : '' %>" />
+  <label><%= t('label_password') %></label><input name="password" type="password" required />
+  <div class="panel" style="padding:14px;margin-top:14px">
+    <label style="display:flex;gap:8px;align-items:center;margin:0 0 10px">
+      <input type="checkbox" name="wantsAuthor" value="1" style="width:auto">
+      我想成为作者 / 上传自己的作品
+    </label>
+    <label>作者类型</label>
+    <select name="authorType">
+      <option value="">暂不选择</option>
+      <option value="novel">小说作者</option>
+      <option value="video">视频作者</option>
+      <option value="both">小说 + 视频作者</option>
+    </select>
+    <label>想创作的题材（可多选）</label>
+    <div class="check-grid">
+      <% (authorGenres || []).forEach(function(g){ %>
+        <label><input type="checkbox" name="genres" value="<%= g %>"> <%= ({ fantasy:'奇幻', romance:'恋爱', history:'历史', 'sci-fi':'科幻', mystery:'悬疑', horror:'恐怖', 'slice-of-life':'日常', business:'商业', education:'知识/教育', other:'其他' })[g] || g %></label>
+      <% }) %>
+    </div>
+    <label>年龄段</label>
+    <select name="ageRange">
+      <option value="">暂不选择</option>
+      <option value="under18">18 岁以下</option>
+      <option value="18-24">18-24</option>
+      <option value="25-34">25-34</option>
+      <option value="35-44">35-44</option>
+      <option value="45plus">45 岁以上</option>
+      <option value="prefer-not">不愿透露</option>
+    </select>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">注册后可在个人资料里提交完整作者申请。</p>
+  </div>
+  <p style="margin-top:16px"><button class="btn primary" style="width:100%"><%= t('btn_register') %></button></p>
+  <p class="muted">第一个注册的账号将自动成为管理员（可进后台上传内容）。</p>
+  <p class="muted"><%= t('has_account') %> <a href="/login?next=<%= encodeURIComponent(next) %>"><%= t('link_login') %></a></p>
+</form>
+<%- include('partials/footer') %>

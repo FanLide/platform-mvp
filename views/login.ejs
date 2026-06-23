@@ -1,0 +1,13 @@
+<%- include('partials/header', { pageTitle: t('page_login') }) %>
+<form class="form" method="post" action="/login">
+  <h1><%= t('page_login') %></h1>
+  <% if (error) { %><div class="err"><%= error %></div><% } %>
+  <input type="hidden" name="next" value="<%= next %>" />
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+  <label><%= t('label_email') %></label><input name="email" type="email" required />
+  <label><%= t('label_password') %></label><input name="password" type="password" required />
+  <p style="margin-top:16px"><button class="btn primary" style="width:100%"><%= t('btn_login') %></button></p>
+  <p class="muted"><a href="/forgot-password">忘记密码？</a></p>
+  <p class="muted"><%= t('no_account') %> <a href="/register?next=<%= encodeURIComponent(next) %>"><%= t('link_register') %></a></p>
+</form>
+<%- include('partials/footer') %>

@@ -1,0 +1,66 @@
+<%- include('../partials/header', { pageTitle: '基础监控', noindex: true }) %>
+
+<div class="row" style="justify-content:space-between;margin-top:20px">
+  <h1 style="margin:0">后台 · 基础监控</h1>
+  <a class="btn ghost" href="/admin">返回内容管理</a>
+</div>
+
+<% function mb(n){ return Math.round((n || 0) / 1024 / 1024 * 10) / 10; } %>
+<% function time(ts){ return ts ? new Date(ts).toLocaleString('ja-JP') : '无'; } %>
+
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:14px">
+  <div class="panel" style="margin:0">
+    <div class="muted">运行状态</div>
+    <h2 style="border:0;padding:0;margin:8px 0 0;color:var(--ok)">OK</h2>
+    <p class="muted" style="margin:4px 0 0">已运行 <%= health.uptimeSec %> 秒</p>
+  </div>
+  <div class="panel" style="margin:0">
+    <div class="muted">请求总数</div>
+    <h2 style="border:0;padding:0;margin:8px 0 0"><%= health.requests.requests %></h2>
+    <p class="muted" style="margin:4px 0 0">5xx：<%= health.requests.responses5xx %></p>
+  </div>
+  <div class="panel" style="margin:0">
+    <div class="muted">内存 RSS</div>
+    <h2 style="border:0;padding:0;margin:8px 0 0"><%= mb(health.memory.rss) %> MB</h2>
+    <p class="muted" style="margin:4px 0 0">Heap：<%= mb(health.memory.heapUsed) %> / <%= mb(health.memory.heapTotal) %> MB</p>
+  </div>
+  <div class="panel" style="margin:0">
+    <div class="muted">错误日志</div>
+    <h2 style="border:0;padding:0;margin:8px 0 0"><%= health.logs.exists ? mb(health.logs.size) + ' MB' : '无' %></h2>
+    <p class="muted" style="margin:4px 0 0">更新：<%= time(health.logs.updatedAt) %></p>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>数据规模</h2>
+  <table>
+    <tbody>
+      <tr><th>作品</th><td><%= health.storage.works %></td><th>章节</th><td><%= health.storage.chapters %></td></tr>
+      <tr><th>用户</th><td><%= health.storage.users %></td><th>媒体资产</th><td><%= health.storage.assets %></td></tr>
+      <tr><th>通知日志</th><td><%= health.storage.mailLogs %></td><th>审计日志</th><td><%= health.storage.auditLogs %></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="panel">
+  <h2>请求统计</h2>
+  <table>
+    <tbody>
+      <tr><th>2xx</th><td><%= health.requests.responses2xx %></td><th>3xx</th><td><%= health.requests.responses3xx %></td></tr>
+      <tr><th>4xx</th><td><%= health.requests.responses4xx %></td><th>5xx</th><td><%= health.requests.responses5xx %></td></tr>
+      <tr><th>最近错误</th><td colspan="3"><%= health.requests.lastErrorAt ? time(health.requests.lastErrorAt) + ' · ' + health.requests.lastErrorMessage : '无' %></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="panel">
+  <h2>运行路径</h2>
+  <table>
+    <tbody>
+      <tr><th>DATA_DIR</th><td><code><%= health.dataDir %></code></td></tr>
+      <tr><th>DB_FILE</th><td><code><%= health.dbFile %></code></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,19 @@
+<%- include('../partials/header', { pageTitle: '错误日志', noindex: true }) %>
+
+<div class="row" style="justify-content:space-between;margin-top:20px">
+  <h1 style="margin:0">后台 · 错误日志</h1>
+  <a class="btn ghost" href="/admin">返回内容管理</a>
+</div>
+
+<div class="panel">
+  <p class="muted" style="margin-top:0">记录服务端异常，生产环境后续可替换为 Sentry 或日志平台。</p>
+  <% if (lines.length) { %>
+    <% lines.forEach(function(line){ %>
+      <pre style="white-space:pre-wrap;border-bottom:1px solid var(--line);padding:8px 0;margin:0"><%= line %></pre>
+    <% }) %>
+  <% } else { %>
+    <p class="muted">暂无错误日志。</p>
+  <% } %>
+</div>
+
+<%- include('../partials/footer') %>

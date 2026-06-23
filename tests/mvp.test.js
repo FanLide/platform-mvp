@@ -1,0 +1,677 @@
+'use strict';
+
+// 必须在 require('../server') 之前设置，以便 db.js 读到正确路径
+const fs   = require('fs');
+const os   = require('os');
+const path = require('path');
+process.env.TEST_DB_FILE = path.join(os.tmpdir(), 'platform-mvp-test-' + Date.now() + '.json');
+
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const request = require('supertest');
+
+const app = require('../server');
+
+// ── 清理临时数据库 ──────────────────────────────────────────────
+after(() => { try { fs.unlinkSync(process.env.TEST_DB_FILE); } catch (_) {} });
+
+// ── 辅助：从响应 set-cookie 提取 cookie 值 ──────────────────────
+function cookieVal(res, name) {
+  const cs = res.headers['set-cookie'] || [];
+  const c  = cs.find(s => s.startsWith(name + '='));
+  return c ? c.split('=')[1].split(';')[0] : '';
+}
+
+// ── 辅助：注册新用户并返回已登录的 agent + csrf token ───────────
+let _seq = 0;
+async function freshAgent(pw = 'pw-test-123') {
+  const email = `u${++_seq}@mvptest.com`;
+  const agent = request.agent(app);
+  // 获取初始 CSRF token
+  const r0 = await agent.get('/');
+  const csrf0 = cookieVal(r0, 'csrf');
+  // 注册（自动登录，同时刷新 csrf cookie）
+  const r1 = await agent.post('/register').type('form')
+    .send({ email, name: 'Tester', password: pw, next: '/', _csrf: csrf0 });
+  // 取刷新后的 csrf（register 成功后 server 调用了 csrf.refresh）
+  const csrf1 = cookieVal(r1, 'csrf') || csrf0;
+  return { agent, email, pw, csrf: csrf1 };
+}
+
+async function freshAdminAgent() {
+  const s = await freshAgent();
+  const db = require('../lib/db');
+  const data = db.read();
+  const u = data.users.find((x) => x.email === s.email);
+  u.role = 'admin';
+  db.write(data);
+
+  const r0 = await s.agent.get('/login');
+  const csrf = cookieVal(r0, 'csrf') || s.csrf;
+  const r1 = await s.agent.post('/login').type('form')
+    .send({ email: s.email, password: s.pw, next: '/', _csrf: csrf });
+  assert.equal(r1.status, 302);
+  s.csrf = cookieVal(r1, 'csrf') || csrf;
+  return s;
+}
+
+// ════════════════════════════════════════════════════════════════
+// 1. 访问控制
+// ════════════════════════════════════════════════════════════════
+describe('访问控制', () => {
+  it('FREE 章节 — 未登录可见正文', async () => {
+    const res = await request(app).get('/chapter/c_prologue');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('reader-text'), '应渲染 #reader-text 容器');
+    assert.ok(!res.text.includes('paywall'),    '不应出现付费墙');
+  });
+
+  it('LOGIN 章节 — 未登录显示登录提示', async () => {
+    const res = await request(app).get('/chapter/c_ch1');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('paywall'),        '应出现付费墙');
+    assert.ok(!res.text.includes('reader-text'),   '不应渲染正文');
+  });
+
+  it('PAID 章节 — 未登录显示会员提示', async () => {
+    const res = await request(app).get('/chapter/c_ch2');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('paywall'), '应出现付费墙');
+  });
+
+  it('LOGIN 章节 — 登录后可见正文', async () => {
+    const { agent } = await freshAgent();
+    const res = await agent.get('/chapter/c_ch1');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('reader-text'), '登录后应渲染正文');
+    assert.ok(!res.text.includes('paywall'),    '不应出现付费墙');
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// 2. 登录与安全
+// ════════════════════════════════════════════════════════════════
+describe('登录与安全', () => {
+  it('无 CSRF token → 403', async () => {
+    const res = await request(app).post('/login').type('form')
+      .send({ email: 'a@a.com', password: '123' });
+    assert.equal(res.status, 403);
+  });
+
+  it('错误密码 → 200 停留在登录页', async () => {
+    const r0   = await request(app).get('/login');
+    const csrf = cookieVal(r0, 'csrf');
+    const res  = await request(app).post('/login')
+      .set('Cookie', `csrf=${csrf}`).type('form')
+      .send({ email: 'no@one.com', password: 'wrong', _csrf: csrf });
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('<form'), '应保留登录表单');
+  });
+
+  it('正确凭证 → 302 跳转首页', async () => {
+    // 先注册一个账号
+    const r0   = await request(app).get('/');
+    const csrf0 = cookieVal(r0, 'csrf');
+    await request(app).post('/register').set('Cookie', `csrf=${csrf0}`).type('form')
+      .send({ email: 'ok@test.com', name: 'T', password: 'pass-ok', next: '/', _csrf: csrf0 });
+    // 用正确凭证登录
+    const r1   = await request(app).get('/login');
+    const csrf1 = cookieVal(r1, 'csrf');
+    const res  = await request(app).post('/login')
+      .set('Cookie', `csrf=${csrf1}`).type('form')
+      .send({ email: 'ok@test.com', password: 'pass-ok', next: '/', _csrf: csrf1 });
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.location, '/');
+  });
+
+  it('连续 5 次失败后第 6 次 → 429', async () => {
+    const email = `rl-${Date.now()}@test.com`;
+    let lastStatus;
+    for (let i = 0; i < 6; i++) {
+      const r0   = await request(app).get('/login');
+      const csrf = cookieVal(r0, 'csrf');
+      const res  = await request(app).post('/login')
+        .set('Cookie', `csrf=${csrf}`).type('form')
+        .send({ email, password: 'bad', _csrf: csrf });
+      lastStatus = res.status;
+    }
+    assert.equal(lastStatus, 429, '第 6 次应触发限流');
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// 3. 书架
+// ════════════════════════════════════════════════════════════════
+describe('书架', () => {
+  let agent, csrf;
+
+  before(async () => {
+    const s = await freshAgent();
+    agent = s.agent;
+    csrf  = s.csrf;
+  });
+
+  it('加入书架 → 302', async () => {
+    const res = await agent.post('/library/w_honnoji').type('form').send({ _csrf: csrf });
+    assert.equal(res.status, 302);
+  });
+
+  it('GET /library → 包含已收藏作品标题', async () => {
+    const res = await agent.get('/library');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('本能寺'), '书架应显示已收藏作品');
+  });
+
+  it('移除书架 → 302', async () => {
+    const res = await agent.post('/library/w_honnoji/remove').type('form').send({ _csrf: csrf });
+    assert.equal(res.status, 302);
+  });
+
+  it('移除后 GET /library → 不含该作品链接', async () => {
+    const res = await agent.get('/library');
+    assert.equal(res.status, 200);
+    assert.ok(!res.text.includes('href="/work/honnoji"'), '移除后不应在书架中看到该作品');
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// 4. 文字阅读进度
+// ════════════════════════════════════════════════════════════════
+describe('文字阅读进度', () => {
+  let agent, csrf;
+
+  before(async () => {
+    const s = await freshAgent();
+    agent = s.agent;
+    csrf  = s.csrf;
+  });
+
+  it('POST /api/progress → { ok: true }', async () => {
+    const res = await agent.post('/api/progress')
+      .set('X-CSRF-Token', csrf)
+      .send({ chapterId: 'c_prologue', variant: 'text', position: 42 });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { ok: true });
+  });
+
+  it('再次 GET 章节 → HTML 包含 data-resume="42"', async () => {
+    const res = await agent.get('/chapter/c_prologue');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('data-resume="42"'), '应恢复已保存的进度值 42');
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// 5. 评分与评价
+// ════════════════════════════════════════════════════════════════
+describe('评分与评价', () => {
+  let agent, csrf;
+
+  before(async () => {
+    const s = await freshAgent();
+    agent = s.agent;
+    csrf  = s.csrf;
+  });
+
+  it('POST /work/:id/review → 302 到 #reviews 锚点', async () => {
+    const res = await agent.post('/work/w_honnoji/review').type('form')
+      .send({ rating: '4', body: '测试好评内容', _csrf: csrf });
+    assert.equal(res.status, 302);
+    assert.ok(res.headers.location.includes('#reviews'), '应重定向到 #reviews');
+  });
+
+  it('GET /work/:slug → 包含评价内容和星级', async () => {
+    const res = await agent.get('/work/honnoji');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('测试好评内容'), '应显示评价正文');
+    assert.ok(res.text.includes('★'),           '应显示星级');
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// 6. 找回密码 / 通知日志
+// ════════════════════════════════════════════════════════════════
+describe('找回密码', () => {
+  it('申请重置后可用通知日志中的 token 修改密码', async () => {
+    const email = `reset-${Date.now()}@test.com`;
+    const password = 'old-pass-123';
+
+    let r0 = await request(app).get('/');
+    let csrf0 = cookieVal(r0, 'csrf');
+    await request(app).post('/register').set('Cookie', `csrf=${csrf0}`).type('form')
+      .send({ email, name: 'Reset User', password, next: '/', _csrf: csrf0 });
+
+    r0 = await request(app).get('/forgot-password');
+    csrf0 = cookieVal(r0, 'csrf');
+    const forgot = await request(app).post('/forgot-password')
+      .set('Cookie', `csrf=${csrf0}`).type('form')
+      .send({ email, _csrf: csrf0 });
+    assert.equal(forgot.status, 200);
+
+    const data = require('../lib/db').read();
+    const token = data.resetTokens.find((x) => x.userId === data.users.find((u) => u.email === email).id);
+    assert.ok(token, '应生成 reset token');
+    assert.ok(data.mailLogs.some((m) => m.to === email && m.body.includes(token.token)), '通知日志应包含重置链接');
+
+    r0 = await request(app).get('/reset-password/' + token.token);
+    csrf0 = cookieVal(r0, 'csrf');
+    const reset = await request(app).post('/reset-password/' + token.token)
+      .set('Cookie', `csrf=${csrf0}`).type('form')
+      .send({ password: 'new-pass-123', _csrf: csrf0 });
+    assert.equal(reset.status, 302);
+
+    const r1 = await request(app).get('/login');
+    const csrf1 = cookieVal(r1, 'csrf');
+    const login = await request(app).post('/login')
+      .set('Cookie', `csrf=${csrf1}`).type('form')
+      .send({ email, password: 'new-pass-123', next: '/', _csrf: csrf1 });
+    assert.equal(login.status, 302);
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// 7. 基础监控
+// ════════════════════════════════════════════════════════════════
+describe('基础监控', () => {
+  it('GET /healthz → 返回健康状态和数据规模', async () => {
+    const res = await request(app).get('/healthz');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, true);
+    assert.equal(typeof res.body.uptimeSec, 'number');
+    assert.equal(typeof res.body.storage.works, 'number');
+    assert.equal(typeof res.body.storage.chapters, 'number');
+  });
+
+  it('GET /admin/monitor → 管理员可查看监控页', async () => {
+    const { agent } = await freshAdminAgent();
+    const res = await agent.get('/admin/monitor');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('后台 · 基础监控'));
+    assert.ok(res.text.includes('请求统计'));
+    assert.ok(res.text.includes('数据规模'));
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// 8. 媒体库
+// ════════════════════════════════════════════════════════════════
+describe('媒体库', () => {
+  it('管理员可上传并删除媒体资产', async () => {
+    const { agent, csrf } = await freshAdminAgent();
+    const file = path.join(os.tmpdir(), 'platform-mvp-media-test.png');
+    fs.writeFileSync(file, Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+      0x89, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e,
+      0x44, 0xae, 0x42, 0x60, 0x82
+    ]));
+
+    const upload = await agent.post('/admin/media')
+      .field('_csrf', csrf)
+      .field('title', '测试媒体')
+      .attach('asset', file);
+    assert.equal(upload.status, 302);
+
+    const db = require('../lib/db');
+    let data = db.read();
+    const asset = data.assets.find((a) => a.title === '测试媒体');
+    assert.ok(asset, '应创建媒体资产记录');
+
+    const del = await agent.post('/admin/media/' + asset.id + '/delete').type('form').send({ _csrf: csrf });
+    assert.equal(del.status, 302);
+
+    data = db.read();
+    assert.ok(!data.assets.some((a) => a.id === asset.id), '删除后不应保留媒体资产记录');
+    try { fs.unlinkSync(file); } catch (_) {}
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// 9. 富文本编辑器
+// ════════════════════════════════════════════════════════════════
+describe('富文本编辑器', () => {
+  it('EasyMDE 本地资源可访问', async () => {
+    const js = await request(app).get('/vendor/easymde/easymde.min.js');
+    assert.equal(js.status, 200);
+    assert.ok(js.text.includes('EasyMDE'));
+
+    const css = await request(app).get('/vendor/easymde/easymde.min.css');
+    assert.equal(css.status, 200);
+    assert.ok(css.text.includes('CodeMirror'));
+  });
+
+  it('后台章节表单加载 EasyMDE 资源', async () => {
+    const { agent } = await freshAdminAgent();
+    const res = await agent.get('/admin/work/w_honnoji/chapter/new');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('/vendor/easymde/easymde.min.css'));
+    assert.ok(res.text.includes('/vendor/easymde/easymde.min.js'));
+    assert.ok(res.text.includes('class="markdown-editor"'));
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// 10. 用户端专区 / 邀请 / 作者申请
+// ════════════════════════════════════════════════════════════════
+describe('用户端专区与创作者入口', () => {
+  it('有声书区、短视频区和章节切换入口可访问', async () => {
+    const db = require('../lib/db');
+    const data = db.read();
+    const ch = data.chapters.find((x) => x.id === 'c_prologue');
+    ch.variants.audioUrl = '/uploads/demo-audio.mp3';
+    ch.variants.videoUrl = '/uploads/demo-video.mp4';
+    ch.variants.imageUrls = ['/uploads/demo-image.jpg'];
+    db.write(data);
+
+    let res = await request(app).get('/audiobooks');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('有声书区'));
+    assert.ok(res.text.includes('honnoji'));
+
+    res = await request(app).get('/shorts');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('短视频区'));
+    assert.ok(res.text.includes('/short/c_prologue'));
+
+    res = await request(app).get('/chapter/c_prologue');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('data-reader-tab="text"'));
+    assert.ok(res.text.includes('data-reader-tab="audio"'));
+    assert.ok(res.text.includes('/uploads/demo-image.jpg'));
+    assert.ok(res.text.includes('/short/c_prologue'));
+
+    res = await request(app).get('/short/c_prologue');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('/uploads/demo-video.mp4'));
+  });
+
+  it('邀请码注册会记录邀请关系', async () => {
+    const inviter = await freshAgent();
+    let data = require('../lib/db').read();
+    const inviterUser = data.users.find((u) => u.email === inviter.email);
+    assert.ok(inviterUser.inviteCode);
+
+    const r0 = await request(app).get('/register?invite=' + inviterUser.inviteCode);
+    const csrf = cookieVal(r0, 'csrf');
+    const email = `invited-${Date.now()}@test.com`;
+    const res = await request(app).post('/register').set('Cookie', `csrf=${csrf}`).type('form')
+      .send({ email, name: 'Invited', password: 'invite-pass-123', inviteCode: inviterUser.inviteCode, next: '/', _csrf: csrf });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    const invited = data.users.find((u) => u.email === email);
+    assert.equal(invited.invitedByUserId, inviterUser.id);
+    assert.equal(invited.invitedByCode, inviterUser.inviteCode);
+  });
+
+  it('注册时可保存作者意向、题材和年龄段', async () => {
+    const r0 = await request(app).get('/register');
+    const csrf = cookieVal(r0, 'csrf');
+    const email = `author-intent-${Date.now()}@test.com`;
+    const res = await request(app).post('/register').set('Cookie', `csrf=${csrf}`).type('form')
+      .send({
+        email,
+        name: 'Author Intent',
+        password: 'author-pass-123',
+        wantsAuthor: '1',
+        authorType: 'both',
+        genres: ['history', 'sci-fi'],
+        ageRange: '25-34',
+        next: '/',
+        _csrf: csrf
+      });
+    assert.equal(res.status, 302);
+
+    const data = require('../lib/db').read();
+    const user = data.users.find((u) => u.email === email);
+    assert.equal(user.authorProfile.status, 'draft');
+    assert.equal(user.authorProfile.authorType, 'both');
+    assert.deepEqual(user.authorProfile.genres, ['history', 'sci-fi']);
+    assert.equal(user.authorProfile.ageRange, '25-34');
+  });
+
+  it('登录用户可提交作者申请', async () => {
+    const { agent, csrf, email } = await freshAgent();
+    const res = await agent.post('/creator/apply').type('form')
+      .send({
+        _csrf: csrf,
+        displayName: '测试作者',
+        authorType: 'video',
+        genres: ['history', 'mystery'],
+        ageRange: '18-24',
+        bio: '有声书和短视频创作者',
+        sampleUrl: 'https://example.com/sample'
+      });
+    assert.equal(res.status, 302);
+
+    const data = require('../lib/db').read();
+    const appItem = data.authorApplications.find((a) => a.userEmail === email);
+    assert.ok(appItem);
+    assert.equal(appItem.status, 'pending');
+    assert.equal(appItem.displayName, '测试作者');
+    assert.equal(appItem.authorType, 'video');
+    assert.deepEqual(appItem.genres, ['history', 'mystery']);
+    assert.equal(appItem.ageRange, '18-24');
+
+    const user = data.users.find((u) => u.email === email);
+    assert.equal(user.authorProfile.status, 'pending');
+    assert.equal(user.authorProfile.authorType, 'video');
+  });
+
+  it('管理员批准作者后，作者可进入工作台并上传作品内容', async () => {
+    const author = await freshAgent();
+    let res = await author.agent.post('/creator/apply').type('form')
+      .send({
+        _csrf: author.csrf,
+        displayName: '批准作者',
+        authorType: 'both',
+        genres: ['history'],
+        ageRange: '25-34',
+        bio: '可以上传小说和短视频',
+        sampleUrl: ''
+      });
+    assert.equal(res.status, 302);
+
+    res = await author.agent.get('/author');
+    assert.equal(res.status, 403);
+
+    let data = require('../lib/db').read();
+    const appItem = data.authorApplications.find((a) => a.userEmail === author.email);
+    assert.ok(appItem);
+
+    const admin = await freshAdminAgent();
+    res = await admin.agent.post('/admin/authors/' + appItem.id + '/approve').type('form')
+      .send({ _csrf: admin.csrf, reviewNote: 'ok' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    const approvedUser = data.users.find((u) => u.email === author.email);
+    assert.equal(approvedUser.authorProfile.status, 'approved');
+
+    res = await author.agent.get('/author');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('作者工作台'));
+
+    const slug = 'author-work-' + Date.now();
+    res = await author.agent.post('/author/work').type('form')
+      .send({ _csrf: author.csrf, title: '作者上传作品', slug, genre: '历史', lang: 'zh', synopsis: '作者自己的作品' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    const work = data.works.find((w) => w.slug === slug);
+    assert.ok(work);
+    assert.equal(work.authorId, approvedUser.id);
+
+    res = await author.agent.post('/author/work/' + work.id + '/chapter').type('form')
+      .send({ _csrf: author.csrf, title: '第一章', index: '1', text: '作者正文' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    const ch = data.chapters.find((c) => c.workId === work.id && c.title === '第一章');
+    assert.ok(ch);
+    assert.equal(ch.authorId, approvedUser.id);
+    assert.equal(ch.variants.text, '作者正文');
+
+    res = await request(app).get('/audiobooks');
+    assert.equal(res.status, 200);
+    assert.ok(!res.text.includes(slug), '草稿不应公开出现在有声书区');
+
+    res = await author.agent.post('/author/work/' + work.id + '/submit').type('form')
+      .send({ _csrf: author.csrf });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    assert.equal(data.works.find((w) => w.id === work.id).status, 'pending_review');
+
+    res = await admin.agent.get('/admin/content-review');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('作者上传作品'));
+
+    res = await admin.agent.post('/admin/content-review/' + work.id + '/approve').type('form')
+      .send({ _csrf: admin.csrf, reviewNote: '发布' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    assert.equal(data.works.find((w) => w.id === work.id).status, 'serializing');
+
+    res = await request(app).get('/audiobooks');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes(slug), '审核通过后应公开出现在有声书区');
+
+    res = await author.agent.get('/author/work/' + work.id + '/edit');
+    assert.equal(res.status, 403, '已发布作品不允许作者直接编辑');
+  });
+
+  it('作者可编辑和删除自己的草稿作品与章节', async () => {
+    const author = await freshAgent();
+    await author.agent.post('/creator/apply').type('form')
+      .send({
+        _csrf: author.csrf,
+        displayName: '草稿作者',
+        authorType: 'both',
+        genres: ['fantasy'],
+        ageRange: '35-44',
+        bio: '维护草稿内容',
+        sampleUrl: ''
+      });
+    let data = require('../lib/db').read();
+    const appItem = data.authorApplications.find((a) => a.userEmail === author.email);
+    const admin = await freshAdminAgent();
+    await admin.agent.post('/admin/authors/' + appItem.id + '/approve').type('form')
+      .send({ _csrf: admin.csrf });
+
+    const slug = 'draft-edit-' + Date.now();
+    let res = await author.agent.post('/author/work').type('form')
+      .send({ _csrf: author.csrf, title: '草稿作品', slug, genre: '奇幻', lang: 'zh', synopsis: '初版简介' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    let work = data.works.find((w) => w.slug === slug);
+    assert.ok(work);
+
+    res = await author.agent.post('/author/work/' + work.id + '/edit').type('form')
+      .send({ _csrf: author.csrf, title: '草稿作品修订', slug, genre: '奇幻', lang: 'zh', synopsis: '新版简介' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    work = data.works.find((w) => w.id === work.id);
+    assert.equal(work.title, '草稿作品修订');
+    assert.equal(work.synopsis, '新版简介');
+
+    res = await author.agent.post('/author/work/' + work.id + '/chapter').type('form')
+      .send({ _csrf: author.csrf, title: '草稿章', index: '1', text: '初稿正文' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    let ch = data.chapters.find((c) => c.workId === work.id && c.title === '草稿章');
+    assert.ok(ch);
+
+    res = await author.agent.post('/author/chapter/' + ch.id + '/edit').type('form')
+      .send({ _csrf: author.csrf, title: '草稿章修订', index: '2', text: '修订正文' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    ch = data.chapters.find((c) => c.id === ch.id);
+    assert.equal(ch.title, '草稿章修订');
+    assert.equal(ch.index, 2);
+    assert.equal(ch.variants.text, '修订正文');
+
+    await author.agent.post('/author/work/' + work.id + '/submit').type('form').send({ _csrf: author.csrf });
+    data = require('../lib/db').read();
+    assert.equal(data.works.find((w) => w.id === work.id).status, 'pending_review');
+
+    res = await author.agent.post('/author/chapter/' + ch.id + '/delete').type('form')
+      .send({ _csrf: author.csrf });
+    assert.equal(res.status, 302);
+    data = require('../lib/db').read();
+    assert.equal(data.works.find((w) => w.id === work.id).status, 'draft');
+    assert.ok(!data.chapters.some((c) => c.id === ch.id));
+
+    res = await author.agent.post('/author/work/' + work.id + '/delete').type('form')
+      .send({ _csrf: author.csrf });
+    assert.equal(res.status, 302);
+    data = require('../lib/db').read();
+    assert.ok(!data.works.some((w) => w.id === work.id));
+  });
+
+  it('作者可对已发布章节提交改稿，管理员通过后才替换线上内容', async () => {
+    const author = await freshAgent();
+    await author.agent.post('/creator/apply').type('form')
+      .send({
+        _csrf: author.csrf,
+        displayName: '改稿作者',
+        authorType: 'both',
+        genres: ['history'],
+        ageRange: '25-34',
+        bio: '提交已发布内容改稿',
+        sampleUrl: ''
+      });
+    let data = require('../lib/db').read();
+    const appItem = data.authorApplications.find((a) => a.userEmail === author.email);
+    const admin = await freshAdminAgent();
+    await admin.agent.post('/admin/authors/' + appItem.id + '/approve').type('form')
+      .send({ _csrf: admin.csrf });
+
+    const slug = 'revision-work-' + Date.now();
+    await author.agent.post('/author/work').type('form')
+      .send({ _csrf: author.csrf, title: '改稿作品', slug, genre: '历史', lang: 'zh', synopsis: '改稿测试' });
+    data = require('../lib/db').read();
+    const work = data.works.find((w) => w.slug === slug);
+    await author.agent.post('/author/work/' + work.id + '/chapter').type('form')
+      .send({ _csrf: author.csrf, title: '原章节', index: '1', text: '原正文' });
+    data = require('../lib/db').read();
+    let ch = data.chapters.find((c) => c.workId === work.id);
+    await author.agent.post('/author/work/' + work.id + '/submit').type('form').send({ _csrf: author.csrf });
+    await admin.agent.post('/admin/content-review/' + work.id + '/approve').type('form')
+      .send({ _csrf: admin.csrf });
+
+    let res = await author.agent.post('/author/chapter/' + ch.id + '/revision').type('form')
+      .send({ _csrf: author.csrf, title: '新章节标题', index: '2', text: '新正文', note: '修正标题和正文' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    ch = data.chapters.find((c) => c.id === ch.id);
+    assert.equal(ch.title, '原章节');
+    assert.equal(ch.variants.text, '原正文');
+    const revision = data.contentRevisions.find((r) => r.chapterId === ch.id && r.status === 'pending');
+    assert.ok(revision);
+    assert.equal(revision.patch.title, '新章节标题');
+
+    res = await admin.agent.get('/admin/revisions');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('新章节标题'));
+
+    res = await admin.agent.post('/admin/revisions/' + revision.id + '/approve').type('form')
+      .send({ _csrf: admin.csrf, reviewNote: 'ok' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    ch = data.chapters.find((c) => c.id === ch.id);
+    assert.equal(ch.title, '新章节标题');
+    assert.equal(ch.index, 2);
+    assert.equal(ch.variants.text, '新正文');
+    assert.equal(data.contentRevisions.find((r) => r.id === revision.id).status, 'approved');
+  });
+});

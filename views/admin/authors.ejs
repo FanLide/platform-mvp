@@ -1,0 +1,58 @@
+<%- include('../partials/header', { pageTitle: '作者审核', noindex: true }) %>
+
+<div class="row" style="justify-content:space-between;margin-top:20px">
+  <h1 style="margin:0">后台 · 作者审核</h1>
+  <a class="btn ghost" href="/admin">返回内容管理</a>
+</div>
+
+<% const TYPE = { novel:'小说作者', video:'视频作者', both:'小说 + 视频作者' }; %>
+<% const GENRE = { fantasy:'奇幻', romance:'恋爱', history:'历史', 'sci-fi':'科幻', mystery:'悬疑', horror:'恐怖', 'slice-of-life':'日常', business:'商业', education:'知识/教育', other:'其他' }; %>
+<% const AGE = { under18:'18 岁以下', '18-24':'18-24', '25-34':'25-34', '35-44':'35-44', '45plus':'45 岁以上', 'prefer-not':'不愿透露' }; %>
+
+<div class="panel">
+  <table>
+    <thead>
+      <tr><th>申请人</th><th>类型</th><th>题材 / 年龄</th><th>简介</th><th>状态</th><th>操作</th></tr>
+    </thead>
+    <tbody>
+    <% applications.forEach(function(a){ %>
+      <tr>
+        <td>
+          <strong><%= a.displayName %></strong><br>
+          <span class="muted"><%= a.userEmail %></span>
+        </td>
+        <td><%= TYPE[a.authorType] || a.authorType || '未填' %></td>
+        <td>
+          <%= (a.genres || []).map(function(g){ return GENRE[g] || g }).join('、') || '未填' %><br>
+          <span class="muted"><%= AGE[a.ageRange] || a.ageRange || '未填' %></span>
+        </td>
+        <td>
+          <div style="max-width:260px"><%= a.bio %></div>
+          <% if (a.sampleUrl) { %><a href="<%= a.sampleUrl %>" target="_blank">样稿</a><% } %>
+          <% if (a.reviewNote) { %><p class="muted" style="margin:4px 0 0">备注：<%= a.reviewNote %></p><% } %>
+        </td>
+        <td><span class="tag"><%= a.status %></span></td>
+        <td>
+          <% if (a.status !== 'approved') { %>
+            <form method="post" action="/admin/authors/<%= a.id %>/approve" style="margin-bottom:6px">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input name="reviewNote" placeholder="审核备注（可选）" style="width:160px">
+              <button class="btn sm primary">批准</button>
+            </form>
+          <% } %>
+          <% if (a.status !== 'rejected') { %>
+            <form method="post" action="/admin/authors/<%= a.id %>/reject">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input name="reviewNote" placeholder="拒绝原因（可选）" style="width:160px">
+              <button class="btn sm ghost" style="color:#dc2626">拒绝</button>
+            </form>
+          <% } %>
+        </td>
+      </tr>
+    <% }) %>
+    <% if (!applications.length) { %><tr><td colspan="6" class="muted">暂无作者申请。</td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+
+<%- include('../partials/footer') %>

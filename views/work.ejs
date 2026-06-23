@@ -1,0 +1,96 @@
+<%- include('partials/header', { pageTitle: work.title }) %>
+
+<div class="row" style="margin-top:24px;gap:20px;align-items:flex-start">
+  <div style="width:180px;flex:none">
+    <div class="cover" style="border-radius:12px;border:1px solid var(--line)">
+      <% if (work.cover) { %><img src="<%= work.cover %>" alt=""><% } else { %><span><%= t('no_cover') %></span><% } %>
+    </div>
+  </div>
+  <div style="flex:1;min-width:240px">
+    <h1 style="margin-top:0"><%= work.title %></h1>
+    <div class="row">
+      <span class="tag"><%= work.genre || t('uncategorized') %></span>
+      <span class="stars">★ <%= rating.weighted %></span>
+      <span class="muted" style="font-size:13px">（<%= rating.count %> 人評価）</span>
+    </div>
+    <p class="muted"><%= work.synopsis %></p>
+    <div class="row" style="flex-wrap:wrap;gap:8px">
+      <% if (currentUser) { %>
+        <% if (inLibrary) { %>
+          <form method="post" action="/library/<%= work.id %>/remove"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm"><%= t('btn_in_library') %></button></form>
+        <% } else { %>
+          <form method="post" action="/library/<%= work.id %>"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm primary"><%= t('btn_add_library') %></button></form>
+        <% } %>
+        <% if (resumeChapter) { %>
+          <a class="btn sm primary" href="/chapter/<%= resumeChapter.id %>"><%= t('btn_continue_reading') %></a>
+        <% } else if (chapters.length > 0) { %>
+          <a class="btn sm" href="/chapter/<%= chapters[0].id %>"><%= t('btn_start_reading') %></a>
+        <% } %>
+      <% } else { %>
+        <a class="btn sm" href="/login?next=/work/<%= work.slug %>"><%= t('btn_login_library') %></a>
+        <% if (chapters.length > 0) { %><a class="btn sm" href="/chapter/<%= chapters[0].id %>"><%= t('btn_start_reading') %></a><% } %>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<h2><%= t('section_audiobooks') %></h2>
+<div class="chapter-list">
+  <% chapters.filter(chapterHasAudioBook).forEach(function(c){ var a = canAccess(c, currentUser); %>
+    <a href="/chapter/<%= c.id %>">
+      <span><%= c.title %></span>
+      <span>
+        <% if (c.variants.audioUrl) { %>🎧<% } %>
+        <% if (c.variants.imageUrls && c.variants.imageUrls.length) { %>🖼<% } %>
+        <span class="pill <%= c.access %>"><%= c.access==='FREE'?t('access_free'):(c.access==='LOGIN'?t('access_login_label'):t('access_paid_label')) %></span>
+        <% if (!a.allowed) { %><span class="lock">🔒</span><% } %>
+      </span>
+    </a>
+  <% }) %>
+  <% if (chapters.filter(chapterHasAudioBook).length===0){ %><p class="muted"><%= t('no_chapters') %></p><% } %>
+</div>
+
+<h2><%= t('section_shorts') %></h2>
+<div class="chapter-list">
+  <% chapters.filter(chapterHasShortVideo).forEach(function(c){ var a = canAccess(c, currentUser); %>
+    <a href="/short/<%= c.id %>">
+      <span><%= c.title %></span>
+      <span>
+        🎬
+        <span class="pill <%= c.access %>"><%= c.access==='FREE'?t('access_free'):(c.access==='LOGIN'?t('access_login_label'):t('access_paid_label')) %></span>
+        <% if (!a.allowed) { %><span class="lock">🔒</span><% } %>
+      </span>
+    </a>
+  <% }) %>
+  <% if (chapters.filter(chapterHasShortVideo).length===0){ %><p class="muted">暂无短视频。</p><% } %>
+</div>
+
+<h2 id="reviews"><%= t('section_reviews') %></h2>
+<div class="panel">
+  <% if (currentUser) { %>
+    <form method="post" action="/work/<%= work.id %>/review">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="row">
+        <label class="muted" style="margin:0"><%= t('rating_label') %></label>
+        <select name="rating" style="width:auto">
+          <option value="5">★★★★★ 5</option><option value="4">★★★★ 4</option>
+          <option value="3">★★★ 3</option><option value="2">★★ 2</option><option value="1">★ 1</option>
+        </select>
+        <button class="btn sm primary"><%= t('btn_submit') %></button>
+      </div>
+      <textarea name="body" placeholder="<%= t('review_placeholder') %>" style="margin-top:10px;width:100%;min-height:70px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px"></textarea>
+    </form>
+  <% } else { %>
+    <p class="muted"><a href="/login?next=/work/<%= work.slug %>"><%= t('nav_login') %></a> <%= t('login_to_review') %></p>
+  <% } %>
+
+  <% if (rating.reviews.length===0){ %><p class="muted"><%= t('no_reviews') %></p><% } %>
+  <% rating.reviews.slice().reverse().forEach(function(r){ %>
+    <div class="review">
+      <div class="row"><strong><%= r.userName %></strong> <span class="stars">★ <%= r.rating %></span></div>
+      <% if (r.body) { %><div><%= r.body %></div><% } %>
+    </div>
+  <% }) %>
+</div>
+
+<%- include('partials/footer') %>

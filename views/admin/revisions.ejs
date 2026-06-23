@@ -1,0 +1,56 @@
+<%- include('../partials/header', { pageTitle: '改稿审核', noindex: true }) %>
+
+<div class="row" style="justify-content:space-between;margin-top:20px">
+  <h1 style="margin:0">后台 · 改稿审核</h1>
+  <a class="btn ghost" href="/admin">返回内容管理</a>
+</div>
+
+<div class="panel">
+  <table>
+    <thead>
+      <tr><th>作品 / 章节</th><th>作者</th><th>改稿内容</th><th>说明</th><th>操作</th></tr>
+    </thead>
+    <tbody>
+    <% items.forEach(function(item){ var r = item.revision; var p = r.patch; %>
+      <tr>
+        <td>
+          <strong><%= item.work.title %></strong><br>
+          <a href="/chapter/<%= item.chapter.id %>" target="_blank"><%= item.chapter.title %></a>
+        </td>
+        <td>
+          <%= r.authorName || (item.author && item.author.name) || '未知作者' %><br>
+          <span class="muted"><%= item.author ? item.author.email : r.authorId %></span>
+        </td>
+        <td>
+          <div><strong>新标题：</strong><%= p.title %></div>
+          <div><strong>新序号：</strong><%= p.index %></div>
+          <% if (p.text !== item.chapter.variants.text) { %><div class="tag">正文有修改</div><% } %>
+          <% if (p.audioUrl !== item.chapter.variants.audioUrl) { %><div class="tag">音频有修改</div><% } %>
+          <% if (p.videoUrl !== item.chapter.variants.videoUrl) { %><div class="tag">视频有修改</div><% } %>
+          <% if (JSON.stringify(p.imageUrls || []) !== JSON.stringify(item.chapter.variants.imageUrls || [])) { %><div class="tag">配图有修改</div><% } %>
+          <details style="margin-top:6px">
+            <summary>查看正文预览</summary>
+            <pre style="white-space:pre-wrap;max-width:360px"><%= (p.text || '').slice(0, 1000) %></pre>
+          </details>
+        </td>
+        <td><%= r.note || '-' %></td>
+        <td>
+          <form method="post" action="/admin/revisions/<%= r.id %>/approve" style="margin-bottom:6px">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input name="reviewNote" placeholder="审核备注（可选）" style="width:160px">
+            <button class="btn sm primary">通过并替换</button>
+          </form>
+          <form method="post" action="/admin/revisions/<%= r.id %>/reject">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input name="reviewNote" placeholder="拒绝原因" style="width:160px">
+            <button class="btn sm ghost" style="color:#dc2626">拒绝</button>
+          </form>
+        </td>
+      </tr>
+    <% }) %>
+    <% if (!items.length) { %><tr><td colspan="5" class="muted">暂无待审核改稿。</td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+
+<%- include('../partials/footer') %>

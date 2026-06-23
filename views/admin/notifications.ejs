@@ -1,0 +1,27 @@
+<%- include('../partials/header', { pageTitle: '通知日志', noindex: true }) %>
+
+<div class="row" style="justify-content:space-between;margin-top:20px">
+  <h1 style="margin:0">后台 · 通知日志</h1>
+  <a class="btn ghost" href="/admin">返回内容管理</a>
+</div>
+
+<div class="panel">
+  <p class="muted" style="margin-top:0">MVP 阶段先把邮件写入本地日志；接 SMTP/Resend 后可复用同一入口。</p>
+  <table>
+    <thead><tr><th>时间</th><th>收件人</th><th>主题</th><th>状态</th><th>内容</th></tr></thead>
+    <tbody>
+    <% mails.forEach(function(m){ %>
+      <tr>
+        <td><%= new Date(m.createdAt).toLocaleString('ja-JP') %></td>
+        <td><%= m.to %></td>
+        <td><%= m.subject %></td>
+        <td><span class="tag"><%= m.status %></span></td>
+        <td><pre style="white-space:pre-wrap;max-width:360px;margin:0"><%= m.body %></pre></td>
+      </tr>
+    <% }) %>
+    <% if (!mails.length) { %><tr><td colspan="5" class="muted">暂无通知。</td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+
+<%- include('../partials/footer') %>

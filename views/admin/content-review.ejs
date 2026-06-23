@@ -1,0 +1,55 @@
+<%- include('../partials/header', { pageTitle: '内容审核', noindex: true }) %>
+
+<div class="row" style="justify-content:space-between;margin-top:20px">
+  <h1 style="margin:0">后台 · 内容审核</h1>
+  <a class="btn ghost" href="/admin">返回内容管理</a>
+</div>
+
+<div class="panel">
+  <table>
+    <thead>
+      <tr><th>作品</th><th>作者</th><th>内容</th><th>提交时间</th><th>操作</th></tr>
+    </thead>
+    <tbody>
+    <% items.forEach(function(item){ var w = item.work; %>
+      <tr>
+        <td>
+          <strong><%= w.title %></strong><br>
+          <span class="muted">/<%= w.slug %> · <%= w.genre || '未分类' %></span>
+        </td>
+        <td>
+          <%= w.authorName || (item.author && item.author.name) || '未知作者' %><br>
+          <span class="muted"><%= item.author ? item.author.email : w.authorId %></span>
+        </td>
+        <td>
+          <% item.chapters.forEach(function(c){ %>
+            <div>
+              <a href="/chapter/<%= c.id %>" target="_blank"><%= c.title %></a>
+              <% if(c.variants.text){ %>📄<% } %>
+              <% if(c.variants.audioUrl){ %>🎧<% } %>
+              <% if(c.variants.videoUrl){ %><a href="/short/<%= c.id %>" target="_blank">🎬</a><% } %>
+            </div>
+          <% }) %>
+          <% if (!item.chapters.length) { %><span class="muted">暂无内容</span><% } %>
+        </td>
+        <td><%= w.submittedAt ? new Date(w.submittedAt).toLocaleString('ja-JP') : '-' %></td>
+        <td>
+          <form method="post" action="/admin/content-review/<%= w.id %>/approve" style="margin-bottom:6px">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input name="reviewNote" placeholder="审核备注（可选）" style="width:160px">
+            <button class="btn sm primary">通过发布</button>
+          </form>
+          <form method="post" action="/admin/content-review/<%= w.id %>/reject">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input name="reviewNote" placeholder="拒绝原因" style="width:160px">
+            <button class="btn sm ghost" style="color:#dc2626">退回草稿</button>
+          </form>
+        </td>
+      </tr>
+    <% }) %>
+    <% if (!items.length) { %><tr><td colspan="5" class="muted">暂无待审核内容。</td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+
+<%- include('../partials/footer') %>

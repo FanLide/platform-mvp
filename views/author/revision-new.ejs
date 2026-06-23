@@ -1,0 +1,29 @@
+<%- include('../partials/header', { pageTitle: '提交改稿申请', useRichTextEditor: true, noindex: true }) %>
+<form class="form" method="post" action="/author/chapter/<%= ch.id %>/revision" enctype="multipart/form-data">
+  <h1>提交改稿申请</h1>
+  <p class="muted">作品：<%= work.title %>。线上内容不会立即变化，管理员审核通过后才会替换。</p>
+  <% if (existing) { %><div class="panel muted">已有待审核改稿，提交新版本会替换上一版待审稿。</div><% } %>
+  <% if (error) { %><div class="err"><%= error %></div><% } %>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <label>标题 *</label><input name="title" value="<%= existing ? existing.patch.title : ch.title %>" required />
+  <label>序号</label><input name="index" type="number" value="<%= existing ? existing.patch.index : ch.index %>" />
+
+  <% if (canUploadNovel) { %>
+    <label>小说正文（Markdown）</label>
+    <textarea name="text" class="markdown-editor"><%= existing ? existing.patch.text : (ch.variants.text || '') %></textarea>
+    <label>替换配图（可多选；留空保留当前配图）</label><input type="file" name="images" accept="image/*" multiple />
+    <label>替换有声版（留空保留当前音频）</label><input type="file" name="audio" accept="audio/*" />
+  <% } %>
+
+  <% if (canUploadVideo) { %>
+    <label>替换短视频（留空保留当前视频）</label><input type="file" name="video" accept="video/*" />
+  <% } %>
+
+  <label>改稿说明</label>
+  <textarea name="note" placeholder="说明这次改动了什么，便于审核。"><%= existing ? existing.note : '' %></textarea>
+  <p style="margin-top:16px">
+    <button class="btn primary">提交改稿审核</button>
+    <a class="btn ghost" href="/author">取消</a>
+  </p>
+</form>
+<%- include('../partials/footer', { useRichTextEditor: true }) %>

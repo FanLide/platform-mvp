@@ -1,0 +1,57 @@
+<%- include('../partials/header', { pageTitle: '媒体库', noindex: true }) %>
+
+<div class="row" style="justify-content:space-between;margin-top:20px">
+  <h1 style="margin:0">后台 · 媒体库</h1>
+  <a class="btn ghost" href="/admin">返回内容管理</a>
+</div>
+
+<form class="panel" method="post" action="/admin/media" enctype="multipart/form-data">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% if (error) { %><div class="err"><%= error %></div><% } %>
+  <div class="row" style="align-items:flex-end">
+    <div style="flex:1;min-width:220px">
+      <label>标题 / 用途</label>
+      <input name="title" placeholder="封面、角色图、音频、视频素材…" />
+    </div>
+    <div style="flex:1;min-width:220px">
+      <label>文件</label>
+      <input type="file" name="asset" accept="image/*,audio/*,video/*" required />
+    </div>
+    <button class="btn primary">上传到媒体库</button>
+  </div>
+</form>
+
+<div class="grid">
+  <% assets.forEach(function(a){ %>
+    <div class="card">
+      <div class="cover" style="aspect-ratio:16/10">
+        <% if (a.type === 'image') { %>
+          <img src="<%= a.url %>" alt="">
+        <% } else { %>
+          <span><%= a.type === 'audio' ? '音频' : (a.type === 'video' ? '视频' : '文件') %></span>
+        <% } %>
+      </div>
+      <div class="body">
+        <h3><%= a.title || a.originalName %></h3>
+        <p class="muted" style="font-size:12px;margin:4px 0">
+          <%= a.mime %> · <%= Math.round((a.size || 0) / 1024) %> KB
+        </p>
+        <% if (a.linkedType) { %>
+          <p class="muted" style="font-size:12px;margin:4px 0">关联：<%= a.linkedType %> / <%= a.linkedId %></p>
+        <% } %>
+        <input value="<%= a.url %>" readonly onclick="this.select()" style="width:100%;font-size:12px">
+        <div class="row" style="justify-content:space-between;margin-top:8px">
+          <a class="btn sm ghost" href="<%= a.url %>" target="_blank">打开</a>
+          <form method="post" action="/admin/media/<%= a.id %>/delete"
+                onsubmit="return confirm('删除媒体「<%= a.title || a.originalName %>」？')">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn sm ghost" style="color:#dc2626">删除</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  <% }) %>
+</div>
+<% if (!assets.length) { %><div class="panel muted">暂无媒体文件。</div><% } %>
+
+<%- include('../partials/footer') %>

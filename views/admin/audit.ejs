@@ -1,0 +1,40 @@
+<%- include('../partials/header', { pageTitle: '审计日志', noindex: true }) %>
+
+<div class="row" style="justify-content:space-between;margin-top:20px">
+  <h1 style="margin:0">后台 · 审计日志</h1>
+  <a class="btn ghost" href="/admin">返回内容管理</a>
+</div>
+
+<div class="panel">
+  <p class="muted" style="margin-top:0">保留最近 500 条后台关键操作，用于排查误删、发布和内容变更。</p>
+  <table>
+    <thead>
+      <tr>
+        <th>时间</th>
+        <th>操作者</th>
+        <th>动作</th>
+        <th>对象</th>
+        <th>详情</th>
+      </tr>
+    </thead>
+    <tbody>
+    <% logs.forEach(function(log){ %>
+      <tr>
+        <td><%= new Date(log.createdAt).toLocaleString('ja-JP') %></td>
+        <td><%= log.actorName || log.actorId || 'unknown' %></td>
+        <td><code><%= log.action %></code></td>
+        <td>
+          <span class="muted"><%= log.targetType %></span>
+          <div><%= log.targetLabel || log.targetId %></div>
+        </td>
+        <td class="muted"><%= log.details || '-' %></td>
+      </tr>
+    <% }) %>
+    <% if (!logs.length) { %>
+      <tr><td colspan="5" class="muted">暂无审计记录。</td></tr>
+    <% } %>
+    </tbody>
+  </table>
+</div>
+
+<%- include('../partials/footer') %>

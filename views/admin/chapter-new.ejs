@@ -1,0 +1,22 @@
+<%- include('../partials/header', { pageTitle: '添加章节', useRichTextEditor: true }) %>
+<form class="form" method="post" action="/admin/work/<%= work.id %>/chapter" enctype="multipart/form-data">
+  <h1>添加章节</h1>
+  <p class="muted">作品：<%= work.title %></p>
+  <% if (error) { %><div class="err"><%= error %></div><% } %>
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <label>章节标题 *</label><input name="title" required />
+  <label>序号（数字，决定排序）</label><input name="index" type="number" value="0" />
+  <label>访问级别</label>
+  <select name="access">
+    <option value="FREE">免费（所有人）</option>
+    <option value="LOGIN">登录可见</option>
+    <option value="PAID">会员专属（付费占位）</option>
+  </select>
+  <label>正文（支持 Markdown：# 标题、> 引用、**加粗** 等）</label>
+  <textarea name="text" class="markdown-editor" placeholder="在此粘贴文本/图文内容…"></textarea>
+  <label>章节配图（可多选，显示在阅读/有声模块中）</label><input type="file" name="images" accept="image/*" multiple />
+  <label>有声版（音频文件，可选 mp3/m4a）</label><input type="file" name="audio" accept="audio/*" />
+  <label>视频版（可选 mp4）</label><input type="file" name="video" accept="video/*" />
+  <p style="margin-top:16px"><button class="btn primary">保存章节</button> <a class="btn ghost" href="/admin">取消</a></p>
+</form>
+<%- include('../partials/footer', { useRichTextEditor: true }) %>

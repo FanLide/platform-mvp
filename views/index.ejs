@@ -1,0 +1,53 @@
+<%- include('partials/header', { pageTitle: t('index_title') + ' · 物語ライブラリ' }) %>
+
+<h1><%= t('index_title') %></h1>
+<p class="muted"><%= t('index_subtitle') %></p>
+
+<div class="row" style="margin:18px 0">
+  <a class="btn primary" href="/audiobooks"><%= t('section_audiobooks') %></a>
+  <a class="btn" href="/shorts"><%= t('section_shorts') %></a>
+  <% if (currentUser) { %><a class="btn ghost" href="/creator/apply"><%= t('creator_apply') %></a><% } %>
+</div>
+
+<% if (works.length === 0) { %>
+  <div class="panel"><%= t('no_works') %><% if (currentUser && currentUser.role==='admin'){ %> <a href="/admin">後台 / 管理</a><% } %></div>
+<% } else { %>
+<div class="row" style="justify-content:space-between;align-items:center">
+  <h2><%= t('section_audiobooks') %></h2>
+  <a class="link" href="/audiobooks"><%= t('view_all') %></a>
+</div>
+<div class="grid">
+  <% audiobooks.slice(0, 8).forEach(function(w){ %>
+    <a class="card" href="/work/<%= w.slug %>">
+      <div class="cover">
+        <% if (w.cover) { %><img src="<%= w.cover %>" alt=""><% } else { %><span><%= t('no_cover') %></span><% } %>
+      </div>
+      <div class="body">
+        <h3><%= w.title %></h3>
+        <div class="row"><span class="tag"><%= w.genre || t('uncategorized') %></span></div>
+        <p class="muted" style="font-size:13px;margin:8px 0 0;max-height:3.4em;overflow:hidden"><%= w.synopsis %></p>
+      </div>
+    </a>
+  <% }) %>
+</div>
+<div class="row" style="justify-content:space-between;align-items:center;margin-top:24px">
+  <h2><%= t('section_shorts') %></h2>
+  <a class="link" href="/shorts"><%= t('view_all') %></a>
+</div>
+<div class="grid">
+  <% shorts.forEach(function(item){ %>
+    <a class="card" href="/short/<%= item.ch.id %>">
+      <div class="cover" style="aspect-ratio:9/16">
+        <% if (item.work.cover) { %><img src="<%= item.work.cover %>" alt=""><% } else { %><span>Short</span><% } %>
+      </div>
+      <div class="body">
+        <h3><%= item.ch.title %></h3>
+        <p class="muted" style="font-size:13px;margin:6px 0 0"><%= item.work.title %></p>
+      </div>
+    </a>
+  <% }) %>
+  <% if (!shorts.length) { %><div class="panel muted">暂无短视频。</div><% } %>
+</div>
+<% } %>
+
+<%- include('partials/footer') %>
