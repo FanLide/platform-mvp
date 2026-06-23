@@ -1,0 +1,12 @@
+<%- include('partials/header', { pageTitle: '邮箱验证 · 物語ライブラリ', noindex: true }) %>
+
+<div class="paywall" style="margin-top:40px">
+  <h1 style="border:none">请验证邮箱</h1>
+  <p class="muted">验证链接已发送。内测阶段如果没有配置邮件服务，可在后台通知日志里查看验证链接。</p>
+  <p style="margin-top:18px">
+    <a class="btn primary" href="<%= next %>">继续浏览</a>
+    <a class="btn ghost" href="/profile">查看个人资料</a>
+  </p>
+</div>
+
+<%- include('partials/footer') %>

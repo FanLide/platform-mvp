@@ -232,6 +232,33 @@ describe('评分与评价', () => {
 // 6. 找回密码 / 通知日志
 // ════════════════════════════════════════════════════════════════
 describe('找回密码', () => {
+  it('注册后生成邮箱验证 token，打开链接后标记为已验证', async () => {
+    const email = `verify-${Date.now()}@test.com`;
+    const password = 'verify-pass-123';
+
+    let r0 = await request(app).get('/register');
+    let csrf0 = cookieVal(r0, 'csrf');
+    const registered = await request(app).post('/register').set('Cookie', `csrf=${csrf0}`).type('form')
+      .send({ email, name: 'Verify User', password, next: '/', _csrf: csrf0 });
+    assert.equal(registered.status, 302);
+    assert.ok(registered.headers.location.startsWith('/verify-email-sent'), '注册后应跳到验证提示页');
+
+    let data = require('../lib/db').read();
+    const user = data.users.find((u) => u.email === email);
+    assert.equal(user.emailVerified, false);
+    const token = data.emailVerificationTokens.find((x) => x.userId === user.id && !x.usedAt);
+    assert.ok(token, '应生成邮箱验证 token');
+    assert.ok(data.mailLogs.some((m) => m.to === email && m.body.includes(token.token)), '通知日志应包含验证链接');
+
+    const verified = await request(app).get('/verify-email/' + token.token);
+    assert.equal(verified.status, 200);
+    assert.ok(verified.text.includes('邮箱已验证'));
+
+    data = require('../lib/db').read();
+    const updated = data.users.find((u) => u.email === email);
+    assert.equal(updated.emailVerified, true);
+  });
+
   it('申请重置后可用通知日志中的 token 修改密码', async () => {
     const email = `reset-${Date.now()}@test.com`;
     const password = 'old-pass-123';

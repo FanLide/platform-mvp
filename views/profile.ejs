@@ -11,6 +11,21 @@
 
 <div style="max-width:480px">
   <div class="panel">
+    <h2 style="font-size:15px;margin-top:0">邮箱验证</h2>
+    <% if (fullUser && fullUser.emailVerified) { %>
+      <p class="muted">状态：<span class="tag">verified</span></p>
+      <p class="muted" style="font-size:13px;margin-bottom:0"><%= currentUser.email %></p>
+    <% } else { %>
+      <p class="muted">状态：<span class="tag">unverified</span></p>
+      <p class="muted" style="font-size:13px">请完成邮箱验证。内测阶段如果未配置邮件服务，验证链接会写入后台通知日志。</p>
+      <form method="post" action="/email-verification/resend">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn primary">重新发送验证邮件</button>
+      </form>
+    <% } %>
+  </div>
+
+  <div class="panel">
     <h2 style="font-size:15px;margin-top:0"><%= t('invite_code') %></h2>
     <p class="muted" style="font-size:13px"><%= t('invite_code_hint') %></p>
     <input value="<%= fullUser && fullUser.inviteCode ? fullUser.inviteCode : '' %>" readonly onclick="this.select()" style="width:100%;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text)">

@@ -10,6 +10,7 @@ const auth = require('./lib/auth');
 const i18n = require('./lib/i18n');
 const csrf = require('./lib/csrf');
 const notify = require('./lib/notify');
+const mediaStorage = require('./lib/media-storage');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -76,8 +77,15 @@ function fileFilter(req, file, cb) {
   cb(new Error(`不支持的文件类型（${file.fieldname}）：${file.mimetype}`));
 }
 const upload = multer({ storage, fileFilter, limits: { fileSize: 500 * 1024 * 1024 } }); // 500MB
+async function persistUploadedMedia(req, res, next) {
+  try {
+    await mediaStorage.persistRequestFiles(req);
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
 
-db.ensure();
 app.use(auth.attachUser(db));
 app.use(i18n.middleware());
 app.use(csrf.middleware());
@@ -176,7 +184,7 @@ function addAsset(d, file, title, linkedType, linkedId) {
   const asset = {
     id: db.id(),
     type: assetType(file),
-    url: '/uploads/' + file.filename,
+    url: file.url || mediaStorage.localUrl(file),
     title: title || file.originalname,
     originalName: file.originalname,
     mime: file.mimetype,
@@ -244,7 +252,37 @@ function ensureInviteCode(d, user) {
   user.inviteCode = code;
   return code;
 }
+function createEmailVerification(d, user) {
+  if (!d.emailVerificationTokens) d.emailVerificationTokens = [];
+  d.emailVerificationTokens.forEach((t) => {
+    if (t.userId === user.id && !t.usedAt) t.usedAt = Date.now();
+  });
+  const token = db.id() + db.id();
+  d.emailVerificationTokens.push({
+    token,
+    userId: user.id,
+    email: user.email,
+    expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+    usedAt: null,
+    createdAt: Date.now(),
+  });
+  return token;
+}
+function sendEmailVerification(d, user) {
+  const token = createEmailVerification(d, user);
+  const verifyUrl = BASE_URL + '/verify-email/' + token;
+  notify.sendMail(d, db, {
+    to: user.email,
+    subject: '请验证邮箱 / メールアドレス確認',
+    body: `请在 24 小时内打开以下链接完成邮箱验证：\n${verifyUrl}\n\nこのリンクは24時間有効です。\n${verifyUrl}`,
+    html: `<p>请在 24 小时内打开以下链接完成邮箱验证：</p><p><a href="${verifyUrl}">${verifyUrl}</a></p><p>このリンクは24時間有効です。</p>`
+  });
+}
 function removeUploadedFile(url) {
+  if (mediaStorage.keyFromUrl(url)) {
+    mediaStorage.deleteByUrl(url).catch((err) => appLog('error', 'R2 delete failed', { url, error: err.message }));
+    return;
+  }
   if (!url || !url.startsWith('/uploads/')) return;
   const filePath = path.join(UPLOAD_DIR, path.basename(url));
   if (filePath.startsWith(UPLOAD_DIR) && fs.existsSync(filePath)) fs.unlinkSync(filePath);
@@ -273,6 +311,8 @@ function appHealth() {
     startedAt,
     dbFile: db.DB_FILE,
     dataDir: db.DATA_DIR,
+    storageBackend: db.USE_POSTGRES ? 'postgres' : 'json',
+    mediaBackend: mediaStorage.R2_ENABLED ? (process.env.R2_STORE_VIDEO === 'true' ? 'r2-all' : 'r2-image-audio') : 'local',
     storage: {
       works: data.works.length,
       chapters: data.chapters.length,
@@ -506,6 +546,8 @@ app.post('/register', csrf.protect, (req, res) => {
     passHash: auth.hashPassword(password),
     role: d.users.length === 0 ? 'admin' : 'user', // 第一个注册者=管理员
     member: false,
+    emailVerified: false,
+    emailVerifiedAt: null,
     inviteCode: '',
     invitedByUserId: inviter ? inviter.id : '',
     invitedByCode: inviter ? inviter.inviteCode : '',
@@ -518,10 +560,42 @@ app.post('/register', csrf.protect, (req, res) => {
     createdAt: Date.now()
   };
   ensureInviteCode(d, user);
-  d.users.push(user); db.write(d);
+  d.users.push(user);
+  sendEmailVerification(d, user);
+  db.write(d);
   csrf.refresh(res);
   auth.setSession(res, user);
-  res.redirect(nextUrl);
+  res.redirect('/verify-email-sent?next=' + encodeURIComponent(nextUrl));
+});
+
+app.get('/verify-email-sent', (req, res) => {
+  res.render('verify-email-sent', { next: req.query.next || '/', noindex: true });
+});
+
+app.get('/verify-email/:token', (req, res) => {
+  const d = db.read();
+  const token = (d.emailVerificationTokens || []).find((x) => x.token === req.params.token && !x.usedAt && x.expiresAt > Date.now());
+  if (!token) return res.render('verify-email-result', { ok: false, error: '验证链接已失效，请登录后重新发送验证邮件。', noindex: true });
+  const user = d.users.find((u) => u.id === token.userId && u.email === token.email);
+  if (!user) return res.render('verify-email-result', { ok: false, error: '账号不存在或邮箱已变更。', noindex: true });
+  user.emailVerified = true;
+  user.emailVerifiedAt = Date.now();
+  token.usedAt = Date.now();
+  logAudit(d, { user: { id: user.id, name: user.name } }, 'user.email.verify', 'user', user.id, user.email, '');
+  db.write(d);
+  csrf.refresh(res);
+  auth.setSession(res, user);
+  res.render('verify-email-result', { ok: true, error: null, noindex: true });
+});
+
+app.post('/email-verification/resend', auth.requireLogin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const user = d.users.find((u) => u.id === req.user.id);
+  if (user && !user.emailVerified) {
+    sendEmailVerification(d, user);
+    db.write(d);
+  }
+  res.redirect('/profile?msg=email_verification_resent');
 });
 
 app.get('/login', (req, res) => res.render('login', { error: null, next: req.query.next || '/', noindex: true }));
@@ -801,7 +875,7 @@ app.get('/author/work/new', auth.requireApprovedAuthor, (req, res) => {
   res.render('author/work-new', { error: null, noindex: true });
 });
 
-app.post('/author/work', auth.requireApprovedAuthor, upload.single('cover'), csrf.protect, (req, res) => {
+app.post('/author/work', auth.requireApprovedAuthor, upload.single('cover'), csrf.protect, persistUploadedMedia, (req, res) => {
   const d = db.read();
   const { title, slug, genre, synopsis } = req.body;
   const trimSlug = (slug || '').trim();
@@ -816,7 +890,7 @@ app.post('/author/work', auth.requireApprovedAuthor, upload.single('cover'), csr
     genre: genre || '',
     synopsis: synopsis || '',
     lang: newLang,
-    cover: req.file ? '/uploads/' + req.file.filename : '',
+    cover: req.file ? (req.file.url || mediaStorage.localUrl(req.file)) : '',
     status: 'draft',
     authorId: req.user.id,
     authorName: req.user.name,
@@ -837,7 +911,7 @@ app.get('/author/work/:id/edit', auth.requireApprovedAuthor, (req, res) => {
   res.render('author/work-edit', { work, error: null, noindex: true });
 });
 
-app.post('/author/work/:id/edit', auth.requireApprovedAuthor, upload.single('cover'), csrf.protect, (req, res) => {
+app.post('/author/work/:id/edit', auth.requireApprovedAuthor, upload.single('cover'), csrf.protect, persistUploadedMedia, (req, res) => {
   const d = db.read();
   const work = d.works.find((w) => w.id === req.params.id && authorOwnsWork(req.user, w));
   if (!work) return res.status(404).send('作品不存在或无权访问');
@@ -855,7 +929,7 @@ app.post('/author/work/:id/edit', auth.requireApprovedAuthor, upload.single('cov
   work.synopsis = synopsis || '';
   if (['zh', 'ja', 'en'].includes(req.body.lang)) work.lang = req.body.lang;
   if (req.file) {
-    work.cover = '/uploads/' + req.file.filename;
+    work.cover = req.file.url || mediaStorage.localUrl(req.file);
     addAsset(d, req.file, `${work.title} 封面`, 'work', work.id);
   }
   if (work.status === 'pending_review') {
@@ -896,6 +970,7 @@ app.post('/author/work/:id/chapter',
   auth.requireApprovedAuthor,
   upload.fields([{ name: 'audio', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'images', maxCount: 8 }]),
   csrf.protect,
+  persistUploadedMedia,
   (req, res) => {
     const d = db.read();
     const work = d.works.find((w) => w.id === req.params.id && authorOwnsWork(req.user, w));
@@ -925,9 +1000,9 @@ app.post('/author/work/:id/chapter',
       access: 'FREE',
       variants: {
         text,
-        audioUrl: hasAudio ? '/uploads/' + files.audio[0].filename : '',
-        videoUrl: hasVideo ? '/uploads/' + files.video[0].filename : '',
-        imageUrls: canNovel && files.images ? files.images.map((f) => '/uploads/' + f.filename) : []
+        audioUrl: hasAudio ? (files.audio[0].url || mediaStorage.localUrl(files.audio[0])) : '',
+        videoUrl: hasVideo ? (files.video[0].url || mediaStorage.localUrl(files.video[0])) : '',
+        imageUrls: canNovel && files.images ? files.images.map((f) => f.url || mediaStorage.localUrl(f)) : []
       },
       authorId: req.user.id,
       createdAt: Date.now()
@@ -966,6 +1041,7 @@ app.post('/author/chapter/:id/edit',
   auth.requireApprovedAuthor,
   upload.fields([{ name: 'audio', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'images', maxCount: 8 }]),
   csrf.protect,
+  persistUploadedMedia,
   (req, res) => {
     const d = db.read();
     const ch = d.chapters.find((c) => c.id === req.params.id);
@@ -993,17 +1069,17 @@ app.post('/author/chapter/:id/edit',
     if (!isNaN(parsedIndex)) ch.index = parsedIndex;
     if (canNovel && text !== undefined) ch.variants.text = text;
     if (canNovel && files.audio) {
-      ch.variants.audioUrl = '/uploads/' + files.audio[0].filename;
+      ch.variants.audioUrl = files.audio[0].url || mediaStorage.localUrl(files.audio[0]);
       addAsset(d, files.audio[0], `${ch.title} 音频`, 'chapter', ch.id);
     } else if (canNovel && clearAudio === '1') ch.variants.audioUrl = '';
     if (canVideo && files.video) {
-      ch.variants.videoUrl = '/uploads/' + files.video[0].filename;
+      ch.variants.videoUrl = files.video[0].url || mediaStorage.localUrl(files.video[0]);
       addAsset(d, files.video[0], `${ch.title} 视频`, 'chapter', ch.id);
     } else if (canVideo && clearVideo === '1') ch.variants.videoUrl = '';
     if (!Array.isArray(ch.variants.imageUrls)) ch.variants.imageUrls = [];
     if (canNovel && clearImages === '1') ch.variants.imageUrls = [];
     if (canNovel && files.images && files.images.length) {
-      const urls = files.images.map((f) => '/uploads/' + f.filename);
+      const urls = files.images.map((f) => f.url || mediaStorage.localUrl(f));
       ch.variants.imageUrls = ch.variants.imageUrls.concat(urls);
       files.images.forEach((f, i) => addAsset(d, f, `${ch.title} 配图 ${i + 1}`, 'chapter', ch.id));
     }
@@ -1060,6 +1136,7 @@ app.post('/author/chapter/:id/revision',
   auth.requireApprovedAuthor,
   upload.fields([{ name: 'audio', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'images', maxCount: 8 }]),
   csrf.protect,
+  persistUploadedMedia,
   (req, res) => {
     const d = db.read();
     const ch = d.chapters.find((c) => c.id === req.params.id);
@@ -1094,10 +1171,10 @@ app.post('/author/chapter/:id/revision',
         title,
         index: parseInt(req.body.index, 10),
         text: canNovel ? (req.body.text || '') : ch.variants.text,
-        audioUrl: canNovel && files.audio ? '/uploads/' + files.audio[0].filename : ch.variants.audioUrl,
-        videoUrl: canVideo && files.video ? '/uploads/' + files.video[0].filename : ch.variants.videoUrl,
+        audioUrl: canNovel && files.audio ? (files.audio[0].url || mediaStorage.localUrl(files.audio[0])) : ch.variants.audioUrl,
+        videoUrl: canVideo && files.video ? (files.video[0].url || mediaStorage.localUrl(files.video[0])) : ch.variants.videoUrl,
         imageUrls: canNovel && files.images && files.images.length
-          ? files.images.map((f) => '/uploads/' + f.filename)
+          ? files.images.map((f) => f.url || mediaStorage.localUrl(f))
           : (ch.variants.imageUrls || [])
       },
       createdAt: Date.now()
@@ -1125,7 +1202,7 @@ app.get('/admin/media', auth.requireAdmin, (req, res) => {
   const assets = (d.assets || []).slice(0, 300);
   res.render('admin/media', { assets, error: null, noindex: true });
 });
-app.post('/admin/media', auth.requireAdmin, upload.single('asset'), csrf.protect, (req, res) => {
+app.post('/admin/media', auth.requireAdmin, upload.single('asset'), csrf.protect, persistUploadedMedia, (req, res) => {
   const d = db.read();
   if (!req.file) return res.render('admin/media', { assets: d.assets || [], error: '请选择文件', noindex: true });
   const asset = addAsset(d, req.file, req.body.title || '', 'media', '');
@@ -1293,7 +1370,7 @@ app.post('/admin/authors/:id/reject', auth.requireAdmin, csrf.protect, (req, res
   res.redirect('/admin/authors');
 });
 app.get('/admin/work/new', auth.requireAdmin, (req, res) => res.render('admin/work-new', { error: null }));
-app.post('/admin/work', auth.requireAdmin, upload.single('cover'), csrf.protect, (req, res) => {
+app.post('/admin/work', auth.requireAdmin, upload.single('cover'), csrf.protect, persistUploadedMedia, (req, res) => {
   const d = db.read();
   const { title, slug, genre, synopsis } = req.body;
   const trimSlug = (slug || '').trim();
@@ -1304,7 +1381,7 @@ app.post('/admin/work', auth.requireAdmin, upload.single('cover'), csrf.protect,
   const work = {
     id: db.id(), slug: trimSlug, title, genre: genre || '', synopsis: synopsis || '',
     lang: newLang,
-    cover: req.file ? '/uploads/' + req.file.filename : '', status: 'draft', createdAt: Date.now()
+    cover: req.file ? (req.file.url || mediaStorage.localUrl(req.file)) : '', status: 'draft', createdAt: Date.now()
   };
   d.works.push(work);
   if (req.file) addAsset(d, req.file, `${title} 封面`, 'work', work.id);
@@ -1321,6 +1398,7 @@ app.get('/admin/work/:id/chapter/new', auth.requireAdmin, (req, res) => {
 app.post('/admin/work/:id/chapter', auth.requireAdmin,
   upload.fields([{ name: 'audio', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'images', maxCount: 8 }]),
   csrf.protect,
+  persistUploadedMedia,
   (req, res) => {
     const d = db.read();
     const work = d.works.find((w) => w.id === req.params.id);
@@ -1334,9 +1412,9 @@ app.post('/admin/work/:id/chapter', auth.requireAdmin,
       access: ['FREE', 'LOGIN', 'PAID'].includes(access) ? access : 'FREE',
       variants: {
         text: text || '',
-        audioUrl: files.audio ? '/uploads/' + files.audio[0].filename : '',
-        videoUrl: files.video ? '/uploads/' + files.video[0].filename : '',
-        imageUrls: files.images ? files.images.map((f) => '/uploads/' + f.filename) : []
+        audioUrl: files.audio ? (files.audio[0].url || mediaStorage.localUrl(files.audio[0])) : '',
+        videoUrl: files.video ? (files.video[0].url || mediaStorage.localUrl(files.video[0])) : '',
+        imageUrls: files.images ? files.images.map((f) => f.url || mediaStorage.localUrl(f)) : []
       },
       createdAt: Date.now()
     };
@@ -1370,6 +1448,7 @@ app.get('/admin/chapter/:id/edit', auth.requireAdmin, (req, res) => {
 app.post('/admin/chapter/:id/edit', auth.requireAdmin,
   upload.fields([{ name: 'audio', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'images', maxCount: 8 }]),
   csrf.protect,
+  persistUploadedMedia,
   (req, res) => {
     const d = db.read();
     const ch = d.chapters.find((c) => c.id === req.params.id);
@@ -1384,19 +1463,19 @@ app.post('/admin/chapter/:id/edit', auth.requireAdmin,
     if (['FREE', 'LOGIN', 'PAID'].includes(access)) ch.access = access;
     if (text !== undefined) ch.variants.text = text;
     if (files.audio) {
-      ch.variants.audioUrl = '/uploads/' + files.audio[0].filename;
+      ch.variants.audioUrl = files.audio[0].url || mediaStorage.localUrl(files.audio[0]);
       addAsset(d, files.audio[0], `${ch.title} 音频`, 'chapter', ch.id);
     }
     else if (clearAudio === '1') ch.variants.audioUrl = '';
     if (files.video) {
-      ch.variants.videoUrl = '/uploads/' + files.video[0].filename;
+      ch.variants.videoUrl = files.video[0].url || mediaStorage.localUrl(files.video[0]);
       addAsset(d, files.video[0], `${ch.title} 视频`, 'chapter', ch.id);
     }
     else if (clearVideo === '1') ch.variants.videoUrl = '';
     if (!Array.isArray(ch.variants.imageUrls)) ch.variants.imageUrls = [];
     if (clearImages === '1') ch.variants.imageUrls = [];
     if (files.images && files.images.length) {
-      const urls = files.images.map((f) => '/uploads/' + f.filename);
+      const urls = files.images.map((f) => f.url || mediaStorage.localUrl(f));
       ch.variants.imageUrls = ch.variants.imageUrls.concat(urls);
       files.images.forEach((f, i) => addAsset(d, f, `${ch.title} 配图 ${i + 1}`, 'chapter', ch.id));
     }
@@ -1413,7 +1492,7 @@ app.get('/admin/work/:id/edit', auth.requireAdmin, (req, res) => {
   res.render('admin/work-edit', { work, error: null });
 });
 
-app.post('/admin/work/:id/edit', auth.requireAdmin, upload.single('cover'), csrf.protect, (req, res) => {
+app.post('/admin/work/:id/edit', auth.requireAdmin, upload.single('cover'), csrf.protect, persistUploadedMedia, (req, res) => {
   const d = db.read();
   const work = d.works.find((w) => w.id === req.params.id);
   if (!work) return res.status(404).send('作品不存在');
@@ -1431,7 +1510,7 @@ app.post('/admin/work/:id/edit', auth.requireAdmin, upload.single('cover'), csrf
   if (['draft', 'pending_review', 'serializing', 'completed', 'unlisted'].includes(status)) work.status = status;
   if (['zh', 'ja', 'en'].includes(req.body.lang)) work.lang = req.body.lang;
   if (req.file) {
-    work.cover = '/uploads/' + req.file.filename;
+    work.cover = req.file.url || mediaStorage.localUrl(req.file);
     addAsset(d, req.file, `${work.title} 封面`, 'work', work.id);
   }
   work.updatedAt = Date.now();
@@ -1467,9 +1546,15 @@ app.use((err, req, res, next) => {
 app.use((req, res) => res.status(404).render('404'));
 
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`内容平台 MVP 运行中： http://localhost:${PORT}`);
-    console.log(`提示：第一个注册的账号将自动成为管理员，可进入 /admin 上传内容。`);
+  db.ready.then(() => {
+    app.listen(PORT, () => {
+      console.log(`内容平台 MVP 运行中： http://localhost:${PORT}`);
+      console.log(`提示：第一个注册的账号将自动成为管理员，可进入 /admin 上传内容。`);
+      console.log(`存储：${db.USE_POSTGRES ? 'Postgres' : 'JSON 文件'}；媒体：${mediaStorage.R2_ENABLED ? 'Cloudflare R2（图片/音频）' : '本地上传目录'}`);
+    });
+  }).catch((err) => {
+    console.error('启动失败：数据库初始化失败', err);
+    process.exit(1);
   });
 }
 

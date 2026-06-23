@@ -1,0 +1,15 @@
+<%- include('partials/header', { pageTitle: '邮箱验证结果 · 物語ライブラリ', noindex: true }) %>
+
+<div class="paywall" style="margin-top:40px">
+  <% if (ok) { %>
+    <h1 style="border:none">邮箱已验证</h1>
+    <p class="muted">你的账号邮箱已经完成验证。</p>
+    <p style="margin-top:18px"><a class="btn primary" href="/profile">返回个人资料</a></p>
+  <% } else { %>
+    <h1 style="border:none">验证失败</h1>
+    <p class="err"><%= error %></p>
+    <p style="margin-top:18px"><a class="btn primary" href="/login">登录后重发验证邮件</a></p>
+  <% } %>
+</div>
+
+<%- include('partials/footer') %>
