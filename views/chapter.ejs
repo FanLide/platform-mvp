@@ -1,17 +1,26 @@
 <%- include('partials/header', { pageTitle: ch.title }) %>
 
-<p style="margin-top:20px"><a class="muted" href="/work/<%= work.slug %>">← <%= work.title %></a></p>
+<div id="reading-progress" style="height:3px;background:linear-gradient(90deg,var(--gold),var(--rose));width:0%;position:fixed;top:58px;left:0;z-index:9;transition:width 0.15s linear;"></div>
+
+<div class="row" style="align-items:center;justify-content:space-between;margin-top:16px;margin-bottom:8px;gap:8px">
+  <a href="/work/<%= work.slug %>" style="color:var(--muted);font-size:14px;white-space:nowrap;text-decoration:none">← <%= work.title %></a>
+  <span style="color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;text-align:center;flex:1">Ch <%= chapterNum %> / <%= chapterTotal %></span>
+  <% if (next) { %><a class="btn ghost sm" href="/chapter/<%= next.id %>">Next →</a><% } else { %><span style="width:60px"></span><% } %>
+</div>
+
 <h1><%= ch.title %></h1>
 
 <% if (!access.allowed) { %>
-  <div class="paywall">
+  <div class="paywall" style="border:1px dashed var(--gold-dim)">
     <% if (access.reason === 'login') { %>
-      <h2 style="border:none;justify-content:center">🔒 <%= t('login_required_title') %></h2>
-      <a class="btn primary" href="/login?next=/chapter/<%= ch.id %>"><%= t('btn_login_read') %></a>
+      <div style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--warn);margin-bottom:12px;">付费章节</div>
+      <h2 style="border:none;justify-content:center;font-family:Georgia,serif">🔒 <%= t('login_required_title') %></h2>
+      <a class="btn primary" href="/login?next=/chapter/<%= ch.id %>" style="padding:13px 28px;font-size:16px"><%= t('btn_login_read') %></a>
     <% } else { %>
-      <h2 style="border:none">🔒 <%= t('member_only_title') %></h2>
+      <div style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--warn);margin-bottom:12px;">付费章节</div>
+      <h2 style="border:none;font-family:Georgia,serif">🔒 <%= t('member_only_title') %></h2>
       <p class="muted"><%= t('member_coming_soon') %></p>
-      <a class="btn" href="/payment"><%= t('btn_member_info') %></a>
+      <a class="btn primary" href="/payment" style="padding:13px 28px;font-size:16px"><%= t('btn_member_info') %></a>
     <% } %>
   </div>
 <% } else { %>
@@ -28,9 +37,32 @@
 
     <% if (ch.variants.audioUrl) { %>
       <section class="reader-pane <%= textHtml ? '' : 'active' %>" data-reader-pane="audio">
-        <audio controls preload="metadata" data-progress data-variant="audio" data-chapter="<%= ch.id %>" data-resume="<%= mediaProgress %>">
+        <div class="audio-player-custom" style="background:var(--surface,#1a1a1a);border:1px solid var(--line);border-radius:12px;padding:20px 24px;display:flex;align-items:center;gap:16px;margin:12px 0">
+          <button id="audio-play-btn" type="button" onclick="(function(){var a=document.getElementById('audio-native');a.paused?a.play():a.pause()})()" style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--rose));border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px" aria-label="播放">▶</button>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:13px;color:var(--muted);margin-bottom:6px"><%= ch.title %></div>
+            <input id="audio-seek" type="range" min="0" max="100" value="0" style="width:100%;accent-color:var(--gold)" oninput="(function(){var a=document.getElementById('audio-native');if(a.duration)a.currentTime=a.duration*(this.value/100)})()" />
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px"><span id="audio-cur">0:00</span><span id="audio-dur">--:--</span></div>
+          </div>
+        </div>
+        <audio id="audio-native" preload="metadata" data-progress data-variant="audio" data-chapter="<%= ch.id %>" data-resume="<%= mediaProgress %>" style="display:none">
           <source src="<%= ch.variants.audioUrl %>">您的浏览器不支持音频播放。
         </audio>
+        <script>
+          (function(){
+            var a=document.getElementById('audio-native');
+            var btn=document.getElementById('audio-play-btn');
+            var seek=document.getElementById('audio-seek');
+            var cur=document.getElementById('audio-cur');
+            var dur=document.getElementById('audio-dur');
+            function fmt(s){var m=Math.floor(s/60);return m+':'+(('0'+Math.floor(s%60)).slice(-2));}
+            a.addEventListener('loadedmetadata',function(){dur.textContent=fmt(a.duration);if(a.dataset.resume>0)a.currentTime=a.dataset.resume;});
+            a.addEventListener('timeupdate',function(){cur.textContent=fmt(a.currentTime);if(a.duration)seek.value=(a.currentTime/a.duration)*100;});
+            a.addEventListener('play',function(){btn.textContent='⏸';});
+            a.addEventListener('pause',function(){btn.textContent='▶';});
+            a.addEventListener('ended',function(){btn.textContent='▶';});
+          })();
+        </script>
       </section>
     <% } %>
 
@@ -55,8 +87,26 @@
 <% } %>
 
 <div class="row" style="justify-content:space-between;margin-top:30px">
-  <% if (prev) { %><a class="btn sm" href="/chapter/<%= prev.id %>"><%= t('prev_chapter') %></a><% } else { %><span></span><% } %>
-  <% if (next) { %><a class="btn sm" href="/chapter/<%= next.id %>"><%= t('next_chapter') %></a><% } else { %><span></span><% } %>
+  <% if (prev) { %><a class="btn ghost sm" href="/chapter/<%= prev.id %>"><%= t('prev_chapter') %></a><% } else { %><span></span><% } %>
+  <% if (next) { %><a class="btn ghost sm" href="/chapter/<%= next.id %>"><%= t('next_chapter') %></a><% } else { %><span></span><% } %>
 </div>
+
+<script>
+  (function(){
+    var bar=document.getElementById('reading-progress');
+    if(!bar) return;
+    function upd(){
+      var el=document.getElementById('reader-text');
+      if(!el) return;
+      var rect=el.getBoundingClientRect();
+      var total=el.scrollHeight;
+      var scrolled=window.scrollY+window.innerHeight-(rect.top+window.scrollY);
+      var pct=Math.min(100,Math.max(0,(scrolled/total)*100));
+      bar.style.width=pct+'%';
+    }
+    window.addEventListener('scroll',upd,{passive:true});
+    upd();
+  })();
+</script>
 
 <%- include('partials/footer') %>

@@ -1,7 +1,90 @@
 <%- include('../partials/header', { pageTitle: '后台' }) %>
+
+<style>
+  .dashboard-h1 { font-family: Georgia, serif; margin: 0; }
+  .dashboard-h2 { font-family: Georgia, serif; margin: 0 0 16px; font-size: 1.2rem; }
+
+  .stat-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--line, #e5e7eb);
+    border-radius: 12px;
+    padding: 20px 24px;
+  }
+  .stat-label {
+    font-size: 12px;
+    color: var(--muted, #888);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .stat-value {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .queue-container {
+    border: 1px solid var(--line, #e5e7eb);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 32px;
+  }
+  .queue-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line, #e5e7eb);
+    background: var(--surface-alt, #fafafa);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .queue-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line, #e5e7eb);
+  }
+  .queue-item:last-child { border-bottom: none; }
+  .queue-cover {
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+  }
+  .queue-meta { flex: 1; min-width: 0; }
+  .queue-title {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .queue-author { font-size: 12px; color: var(--muted, #888); margin-top: 2px; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .badge-pending { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+  .badge-serializing { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .badge-completed { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+
+  .btn-sm { padding: 4px 12px; font-size: 12px; }
+  .btn.danger {
+    background: #dc2626;
+    color: #fff;
+    border-color: #dc2626;
+  }
+  .btn.danger:hover { background: #b91c1c; border-color: #b91c1c; }
+
+  .works-table-wrap { overflow-x: auto; }
+</style>
+
 <div class="row" style="justify-content:space-between;margin-top:20px">
-  <h1 style="margin:0">后台 · 内容管理</h1>
-  <div style="display:flex;gap:8px">
+  <h1 class="dashboard-h1">后台 · 内容管理</h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
     <a class="btn ghost" href="/admin/authors">作者审核</a>
     <a class="btn ghost" href="/admin/content-review">内容审核</a>
     <a class="btn ghost" href="/admin/revisions">改稿审核</a>
@@ -16,6 +99,68 @@
 
 <% const STATUS_LABEL = { draft:'草稿', pending_review:'待审核', serializing:'连载中', completed:'已完结', unlisted:'已下架' }; %>
 <% const STATUS_COLOR = { draft:'#888', pending_review:'#ffb020', serializing:'#2563eb', completed:'#059669', unlisted:'#dc2626' }; %>
+<% const STATUS_BADGE = { draft:'badge', pending_review:'badge badge-pending', serializing:'badge badge-serializing', completed:'badge badge-completed', unlisted:'badge' }; %>
+
+<%
+  // Pending works: items with status pending_review
+  var pendingWorks = (typeof pendingWorks !== 'undefined' && pendingWorks)
+    ? pendingWorks
+    : works.filter(function(w){ return w.status === 'pending_review'; });
+%>
+
+<!-- Stat Cards -->
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;margin:24px 0 32px;">
+  <div class="stat-card">
+    <div class="stat-label">用户总数</div>
+    <div class="stat-value"><%= typeof userCount !== 'undefined' ? userCount.toLocaleString() : '—' %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">待审作品</div>
+    <div class="stat-value" style="color:var(--warn)"><%= pendingWorks ? pendingWorks.length : 0 %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">作者申请</div>
+    <div class="stat-value" style="color:var(--gold)"><%= (typeof pendingApps !== 'undefined' && pendingApps) ? pendingApps.length : 0 %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">作品总数</div>
+    <div class="stat-value"><%= typeof totalWorks !== 'undefined' ? totalWorks : works ? works.length : '—' %></div>
+  </div>
+</div>
+
+<!-- Pending Review Queue -->
+<% if (pendingWorks && pendingWorks.length > 0) { %>
+<div class="queue-container">
+  <div class="queue-header">
+    <h2 class="dashboard-h2" style="margin:0">待审核队列</h2>
+    <span class="badge badge-pending"><%= pendingWorks.length %> 条</span>
+  </div>
+  <% pendingWorks.forEach(function(w) { %>
+  <div class="queue-item">
+    <div class="queue-cover" style="background:linear-gradient(135deg,<%= STATUS_COLOR[w.status]||'#6366f1' %> 0%,#a855f7 100%)"></div>
+    <div class="queue-meta">
+      <div class="queue-title"><%= w.title %></div>
+      <div class="queue-author"><%= w.author_name || w.slug || '' %><% if(w.genre) { %> &middot; <%= w.genre %><% } %></div>
+    </div>
+    <span class="<%= STATUS_BADGE[w.status] || 'badge' %>"><%= STATUS_LABEL[w.status] || w.status %></span>
+    <div style="display:flex;gap:6px;flex-shrink:0">
+      <form method="post" action="/admin/work/<%= w.id %>/approve" style="display:inline">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn primary btn-sm">通过</button>
+      </form>
+      <form method="post" action="/admin/work/<%= w.id %>/reject" style="display:inline"
+            onsubmit="return confirm('确认驳回《<%= w.title %>》？')">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn danger btn-sm">驳回</button>
+      </form>
+    </div>
+  </div>
+  <% }) %>
+</div>
+<% } %>
+
+<!-- All Works -->
+<h2 class="dashboard-h2">全部作品</h2>
 
 <% works.forEach(function(w){ var chs = chaptersOf(w.id); %>
   <div class="panel">
@@ -38,32 +183,34 @@
         </form>
       </div>
     </div>
-    <table style="margin-top:10px">
-      <thead><tr><th>#</th><th>章节</th><th>载体</th><th>访问</th><th></th></tr></thead>
-      <tbody>
-      <% chs.forEach(function(c){ %>
-        <tr>
-          <td><%= c.index %></td>
-          <td><a href="/chapter/<%= c.id %>"><%= c.title %></a></td>
-          <td>
-            <% if(c.variants.text){ %><span title="文字">📄</span><% } %>
-            <% if(c.variants.audioUrl){ %><span title="音频">🎧</span><% } %>
-            <% if(c.variants.videoUrl){ %><span title="视频">🎬</span><% } %>
-          </td>
-          <td><span class="pill <%= c.access %>"><%= c.access %></span></td>
-          <td style="display:flex;gap:6px">
-            <a class="btn sm ghost" href="/admin/chapter/<%= c.id %>/edit">编辑</a>
-            <form method="post" action="/admin/chapter/<%= c.id %>/delete"
-                  onsubmit="return confirm('删除章节「<%= c.title %>」？')">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="btn sm ghost" style="color:#dc2626">删除</button>
-            </form>
-          </td>
-        </tr>
-      <% }) %>
-      <% if(chs.length===0){ %><tr><td colspan="5" class="muted">暂无章节</td></tr><% } %>
-      </tbody>
-    </table>
+    <div class="works-table-wrap">
+      <table style="margin-top:10px">
+        <thead><tr><th>#</th><th>章节</th><th>载体</th><th>访问</th><th></th></tr></thead>
+        <tbody>
+        <% chs.forEach(function(c){ %>
+          <tr>
+            <td><%= c.index %></td>
+            <td><a href="/chapter/<%= c.id %>"><%= c.title %></a></td>
+            <td>
+              <% if(c.variants.text){ %><span title="文字">📄</span><% } %>
+              <% if(c.variants.audioUrl){ %><span title="音频">🎧</span><% } %>
+              <% if(c.variants.videoUrl){ %><span title="视频">🎬</span><% } %>
+            </td>
+            <td><span class="pill <%= c.access %>"><%= c.access %></span></td>
+            <td style="display:flex;gap:6px">
+              <a class="btn sm ghost" href="/admin/chapter/<%= c.id %>/edit">编辑</a>
+              <form method="post" action="/admin/chapter/<%= c.id %>/delete"
+                    onsubmit="return confirm('删除章节「<%= c.title %>」？')">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn sm ghost" style="color:#dc2626">删除</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+        <% if(chs.length===0){ %><tr><td colspan="5" class="muted">暂无章节</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
   </div>
 <% }) %>
 <% if(works.length===0){ %><div class="panel muted">还没有作品，点右上「新建作品」。</div><% } %>

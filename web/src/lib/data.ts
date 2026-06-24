@@ -6,13 +6,28 @@
 
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Work, Chapter } from '../../../lib/types';
 
 const require = createRequire(import.meta.url);
 
-// 当前文件：web/src/lib/data.ts → 上溯三级到仓库根
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../');
+// 解析仓库根（要 bundling-safe：生产构建后源码路径会变，不能只靠 import.meta.url）：
+//   1) 显式 REPO_ROOT 环境变量（生产容器里设为 /app）；
+//   2) 从 cwd 向上找含 services/content.js 的目录（dev 时 cwd=web/，prod 时 cwd=/app）；
+//   3) 兜底：相对本文件上溯三级（dev 源码布局）。
+function resolveRepoRoot(): string {
+  if (process.env.REPO_ROOT) return process.env.REPO_ROOT;
+  let dir = process.cwd();
+  for (let i = 0; i < 6; i++) {
+    if (existsSync(path.join(dir, 'services', 'content.js'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../');
+}
+const repoRoot = resolveRepoRoot();
 
 // ---------- 当前用户（精简结构，与 Express req.user 一致） ----------
 export interface CurrentUser {

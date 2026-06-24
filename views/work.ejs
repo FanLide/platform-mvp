@@ -1,13 +1,19 @@
 <%- include('partials/header', { pageTitle: work.title }) %>
+<%
+var _wCoverGrads=['linear-gradient(145deg,#1E2A3A,#2D1A2D)','linear-gradient(145deg,#2A1820,#3A2418)','linear-gradient(145deg,#162028,#2A1820)','linear-gradient(145deg,#231E30,#2D1A2D)','linear-gradient(145deg,#1A2A1E,#2D2418)','linear-gradient(145deg,#28181E,#1E2030)'];
+function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charCodeAt(i))>>>0;return _wCoverGrads[h%_wCoverGrads.length];}
+%>
+<div id="reading-progress" class="reading-progress" style="height:3px;background:linear-gradient(90deg,var(--gold),var(--rose));width:0%;position:fixed;top:58px;left:0;right:0;z-index:9;transition:width 0.1s;display:none;"></div>
 
 <div class="row" style="margin-top:24px;gap:20px;align-items:flex-start">
   <div style="width:180px;flex:none">
-    <div class="cover" style="border-radius:12px;border:1px solid var(--line)">
-      <% if (work.cover) { %><img src="<%= work.cover %>" alt=""><% } else { %><span><%= t('no_cover') %></span><% } %>
+    <div class="cover" style="border-radius:12px;border:1px solid var(--line);<% if(!work.cover){ %>background:<%- _wCoverGrad(work.slug) %>;<% } %>">
+      <% if (work.cover) { %><img src="<%= work.cover %>" alt=""><% } %>
     </div>
   </div>
   <div style="flex:1;min-width:240px">
-    <h1 style="margin-top:0"><%= work.title %></h1>
+    <div style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;"><%= work.type === 'video' ? '短剧' : '连载小说' %> · <%= chapters.length %> 章</div>
+    <h1 style="margin-top:0;font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:42px;line-height:1.1;"><%= work.title %></h1>
     <div class="row">
       <span class="tag"><%= work.genre || t('uncategorized') %></span>
       <span class="stars">★ <%= rating.weighted %></span>
@@ -34,10 +40,11 @@
   </div>
 </div>
 
-<h2><%= t('section_audiobooks') %></h2>
+<h2 style="font-family:Georgia,'Hiragino Mincho ProN',serif;"><%= t('section_audiobooks') %></h2>
 <div class="chapter-list">
   <% chapters.filter(chapterHasAudioBook).forEach(function(c){ var a = canAccess(c, currentUser); %>
     <a href="/chapter/<%= c.id %>">
+      <span class="chapter-num" style="font-variant-numeric:tabular-nums;color:var(--faint);font-size:14px;width:32px;flex:none;"><%= c.index %></span>
       <span><%= c.title %></span>
       <span>
         <% if (c.variants.audioUrl) { %>🎧<% } %>
@@ -50,10 +57,11 @@
   <% if (chapters.filter(chapterHasAudioBook).length===0){ %><p class="muted"><%= t('no_chapters') %></p><% } %>
 </div>
 
-<h2><%= t('section_shorts') %></h2>
+<h2 style="font-family:Georgia,'Hiragino Mincho ProN',serif;"><%= t('section_shorts') %></h2>
 <div class="chapter-list">
   <% chapters.filter(chapterHasShortVideo).forEach(function(c){ var a = canAccess(c, currentUser); %>
     <a href="/short/<%= c.id %>">
+      <span class="chapter-num" style="font-variant-numeric:tabular-nums;color:var(--faint);font-size:14px;width:32px;flex:none;"><%= c.index %></span>
       <span><%= c.title %></span>
       <span>
         🎬
@@ -65,7 +73,7 @@
   <% if (chapters.filter(chapterHasShortVideo).length===0){ %><p class="muted">暂无短视频。</p><% } %>
 </div>
 
-<h2 id="reviews"><%= t('section_reviews') %></h2>
+<h2 id="reviews" style="font-family:Georgia,'Hiragino Mincho ProN',serif;"><%= t('section_reviews') %></h2>
 <div class="panel">
   <% if (currentUser) { %>
     <form method="post" action="/work/<%= work.id %>/review">

@@ -1,0 +1,34 @@
+# 生产同源反向代理（Caddy）
+#
+# 一个公开端口（$PORT，Fly 上 = internal_port），按路径分流：
+#   - 页面路由（首页/小说/视频/作品/章节/书架/历史）→ Astro Node 服务（:4321）
+#   - 其余全部（登录/注册/API/上传/静态/作者/后台/用户写操作）→ Express（:3000）
+#
+# 注意：dev 的 vite proxy 只在 `astro dev` 生效，生产不走它，必须靠本反代实现同源。
+# 顺序敏感：route 内自上而下，先匹配先处理。
+# 把「Astro 拥有的展示页下的写操作子路径」显式转给 Express。
+
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT:8080} {
+	encode gzip
+
+	route {
+		# —— 必须先于 Astro 页面规则：Astro 拥有的前缀下的写操作走 Express ——
+		reverse_proxy /work/*/review localhost:3000
+		reverse_proxy /library/* localhost:3000
+
+		# —— Astro 负责的页面路由 ——
+		@astro path / /novels /novels/* /videos /videos/* /work /work/* /chapter /chapter/* /library /history /_astro/* /favicon.ico
+		reverse_proxy @astro localhost:4321
+
+		# —— 其余全部交给 Express ——
+		# /login /logout /register /verify-email /forgot-password /reset-password
+		# /profile* /creator* /payment /api/* /uploads/* /static/* /vendor/*
+		# /author/* /admin/* /healthz /robots.txt /sitemap.xml /setlang/*
+		reverse_proxy localhost:3000
+	}
+}

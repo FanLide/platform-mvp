@@ -478,6 +478,7 @@ app.get('/chapter/:id', (req, res) => {
   const textHtml = ch.variants.text ? marked.parse(ch.variants.text) : '';
   res.render('chapter', {
     work, ch, prev, next, access, textHtml, textProgress, mediaProgress,
+    chapterNum: idx + 1, chapterTotal: list.length,
     pageTitle: ch.title + ' · ' + work.title,
     metaDesc: work.title + ' — ' + ch.title,
     ogImage: work.cover ? BASE_URL + work.cover : '',

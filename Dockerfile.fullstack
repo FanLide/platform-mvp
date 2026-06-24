@@ -1,0 +1,45 @@
+# 全栈同源镜像：Express + Astro(SSR) + Caddy 反代（单容器）。
+# 原 Dockerfile 仍保留为「仅 Express」的简单部署；本文件用于 Astro 前端上线。
+#
+# 本地构建并验证：
+#   docker build -f Dockerfile.fullstack -t platform-fullstack .
+#   docker run --rm -p 8080:8080 -e SESSION_SECRET=dev -e BASE_URL=http://localhost:8080 platform-fullstack
+#   打开 http://localhost:8080
+
+# ===== Stage 1: 构建 Astro 前端 =====
+FROM node:20-alpine AS web-build
+WORKDIR /app
+# 共享代码（data.ts 的类型引用 + 运行时 require 目标）
+COPY lib ./lib
+COPY services ./services
+COPY web/package*.json ./web/
+WORKDIR /app/web
+RUN npm install --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+# ===== Stage 2: 运行时 =====
+FROM node:20-alpine
+RUN apk add --no-cache caddy
+WORKDIR /app
+
+# Express 生产依赖
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+# 应用源码（.dockerignore 已排除 web/node_modules、web/dist、data 等）
+COPY . .
+
+# Astro 构建产物 + 其运行时依赖
+COPY --from=web-build /app/web/dist ./web/dist
+COPY --from=web-build /app/web/node_modules ./web/node_modules
+
+RUN mkdir -p /data/uploads && chmod +x scripts/start-fullstack.sh
+
+ENV NODE_ENV=production \
+    DATA_DIR=/data \
+    PORT=8080 \
+    REPO_ROOT=/app
+
+EXPOSE 8080
+CMD ["sh", "scripts/start-fullstack.sh"]

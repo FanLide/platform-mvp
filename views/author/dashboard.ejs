@@ -1,24 +1,46 @@
 <%- include('../partials/header', { pageTitle: '作者工作台', noindex: true }) %>
 
 <div class="row" style="justify-content:space-between;margin-top:20px">
-  <h1 style="margin:0">作者工作台</h1>
+  <h1 style="margin:0;font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;">作者工作台</h1>
   <a class="btn primary" href="/author/work/new">+ 新建作品</a>
 </div>
 
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;margin:24px 0 32px;">
+  <div class="stat-card">
+    <div class="stat-label">作品总数</div>
+    <div class="stat-value"><%= works.length %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">待审核</div>
+    <div class="stat-value" style="color:var(--warn)"><%= works.filter(w=>w.status==='pending_review').length || 0 %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">连载中</div>
+    <div class="stat-value" style="color:var(--ok)"><%= works.filter(w=>w.status==='serializing').length || 0 %></div>
+  </div>
+</div>
+
 <% const STATUS_LABEL = { draft:'草稿', pending_review:'待审核', serializing:'已发布', completed:'已完结', unlisted:'已下架' }; %>
+<% const STATUS_PILL = { draft:'free', pending_review:'paid', serializing:'free', completed:'free', unlisted:'paid' }; %>
 <% works.forEach(function(w){ var chs = chaptersOf(w.id); %>
-  <div class="panel">
-    <div class="row" style="justify-content:space-between;align-items:flex-start">
-      <div>
+  <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:20px;">
+    <div style="display:flex;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);">
+      <span style="flex:1;">作品</span><span style="width:120px;">状态</span><span style="width:90px;">章节</span><span style="width:140px;text-align:right;">操作</span>
+    </div>
+    <div style="padding:16px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);">
+      <div style="flex:1;">
         <strong><%= w.title %></strong>
-        <span class="muted">/<%= w.slug %></span>
-        <span class="tag"><%= STATUS_LABEL[w.status] || w.status %></span>
+        <span class="muted" style="margin-left:6px;">/<%= w.slug %></span>
         <% if (w.reviewNote) { %><p class="muted" style="margin:4px 0 0">审核备注：<%= w.reviewNote %></p><% } %>
       </div>
-      <div class="row" style="justify-content:flex-end">
+      <div style="width:120px;">
+        <span class="pill <%= STATUS_PILL[w.status] || 'free' %>"><%= STATUS_LABEL[w.status] || w.status %></span>
+      </div>
+      <div style="width:90px;color:var(--muted);font-size:14px;"><%= chs.length %> 章</div>
+      <div style="width:140px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
         <% if (w.status === 'draft' || w.status === 'pending_review') { %>
           <a class="btn sm ghost" href="/author/work/<%= w.id %>/edit">编辑作品</a>
-          <a class="btn sm" href="/author/work/<%= w.id %>/chapter/new">+ 上传章节 / 短视频</a>
+          <a class="btn sm" href="/author/work/<%= w.id %>/chapter/new">+ 章节</a>
         <% } %>
         <% if (w.status === 'draft' && chs.length) { %>
           <form method="post" action="/author/work/<%= w.id %>/submit">
@@ -35,7 +57,8 @@
         <% } %>
       </div>
     </div>
-    <table style="margin-top:10px">
+    <% if (chs.length) { %>
+    <table style="margin:0;width:100%;border-radius:0;">
       <thead><tr><th>#</th><th>标题</th><th>载体</th><th>访问</th><th></th></tr></thead>
       <tbody>
       <% chs.forEach(function(c){ %>
@@ -64,9 +87,11 @@
           </td>
         </tr>
       <% }) %>
-      <% if (!chs.length) { %><tr><td colspan="5" class="muted">暂无内容。</td></tr><% } %>
       </tbody>
     </table>
+    <% } else { %>
+    <div style="padding:16px 20px;" class="muted">暂无内容。</div>
+    <% } %>
   </div>
 <% }) %>
 <% if (!works.length) { %><div class="panel muted">还没有作品，先新建一个作品。</div><% } %>

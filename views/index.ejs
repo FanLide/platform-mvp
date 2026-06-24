@@ -1,26 +1,48 @@
 <%- include('partials/header', { pageTitle: t('index_title') + ' · 物語ライブラリ' }) %>
+<%
+var _coverGrads = [
+  'linear-gradient(145deg,#1E2A3A,#2D1A2D)',
+  'linear-gradient(145deg,#2A1820,#3A2418)',
+  'linear-gradient(145deg,#162028,#2A1820)',
+  'linear-gradient(145deg,#231E30,#2D1A2D)',
+  'linear-gradient(145deg,#1A2A1E,#2D2418)',
+  'linear-gradient(145deg,#28181E,#1E2030)',
+];
+function _coverGrad(s){ var h=0; for(var i=0;i<(s||'').length;i++) h=(h*31+s.charCodeAt(i))>>>0; return _coverGrads[h%_coverGrads.length]; }
+%>
 
-<h1><%= t('index_title') %></h1>
-<p class="muted"><%= t('index_subtitle') %></p>
-
-<div class="row" style="margin:18px 0">
-  <a class="btn primary" href="/audiobooks"><%= t('section_audiobooks') %></a>
-  <a class="btn" href="/shorts"><%= t('section_shorts') %></a>
-  <% if (currentUser) { %><a class="btn ghost" href="/creator/apply"><%= t('creator_apply') %></a><% } %>
+<div class="hero-band" style="position:relative;padding:80px 0 64px;border-bottom:1px solid var(--line);margin-bottom:40px;background-image:radial-gradient(120% 140% at 80% 0%,rgba(155,58,94,0.18),transparent 55%),radial-gradient(100% 120% at 10% 30%,rgba(200,146,42,0.14),transparent 50%),repeating-linear-gradient(0deg,transparent,transparent 31px,rgba(53,45,36,0.5) 32px);">
+  <div class="hero-eyebrow" style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold);margin-bottom:14px;">本周精选</div>
+  <h1 style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:42px;line-height:1.1;max-width:620px;margin-bottom:16px;"><%= t('index_title') %></h1>
+  <p class="muted" style="font-size:16px;line-height:1.75;max-width:520px;margin-bottom:28px;"><%= t('index_subtitle') %></p>
+  <div class="row" style="margin:0">
+    <a class="btn primary btn-lg" href="/audiobooks" style="padding:13px 28px;font-size:16px;"><%= t('section_audiobooks') %></a>
+    <a class="btn" href="/shorts"><%= t('section_shorts') %></a>
+    <% if (currentUser) { %><a class="btn ghost" href="/creator/apply"><%= t('creator_apply') %></a><% } %>
+  </div>
 </div>
 
 <% if (works.length === 0) { %>
-  <div class="panel"><%= t('no_works') %><% if (currentUser && currentUser.role==='admin'){ %> <a href="/admin">後台 / 管理</a><% } %></div>
+  <div class="empty-state-grid">
+    <% for(var _i=0;_i<4;_i++){ %>
+    <div class="card empty-card">
+      <div class="cover" style="background:<%- ['linear-gradient(145deg,#1E2A3A,#2D1A2D)','linear-gradient(145deg,#2A1820,#3A2418)','linear-gradient(145deg,#162028,#2A1820)','linear-gradient(145deg,#231E30,#2D1A2D)'][_i] %>"></div>
+      <div class="body"><div class="skeleton-line" style="width:70%;height:14px;border-radius:4px;background:var(--panel3);margin-bottom:8px;"></div><div class="skeleton-line" style="width:45%;height:11px;border-radius:4px;background:var(--panel2);"></div></div>
+    </div>
+    <% } %>
+  </div>
+  <div style="text-align:center;margin-top:32px;color:var(--muted);font-size:14px;"><%= t('no_works') %><% if (currentUser && currentUser.role==='admin'){ %> · <a href="/admin" style="color:var(--gold)">後台 / 管理</a><% } %></div>
 <% } else { %>
 <div class="row" style="justify-content:space-between;align-items:center">
-  <h2><%= t('section_audiobooks') %></h2>
+  <h2 style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:28px;border-left:3px solid var(--gold);padding-left:10px;"><%= t('section_audiobooks') %></h2>
   <a class="link" href="/audiobooks"><%= t('view_all') %></a>
 </div>
 <div class="grid">
   <% audiobooks.slice(0, 8).forEach(function(w){ %>
     <a class="card" href="/work/<%= w.slug %>">
-      <div class="cover">
-        <% if (w.cover) { %><img src="<%= w.cover %>" alt=""><% } else { %><span><%= t('no_cover') %></span><% } %>
+      <div class="cover" style="<% if(!w.cover){ %>background:<%- _coverGrad(w.slug) %>;<% } %>position:relative;">
+        <% if (w.cover) { %><img src="<%= w.cover %>" alt=""><% } %>
+        <span style="position:absolute;top:10px;left:10px;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--gold);background:rgba(200,146,42,0.12);border:1px solid rgba(200,146,42,0.3);padding:3px 8px;border-radius:99px;">有声</span>
       </div>
       <div class="body">
         <h3><%= w.title %></h3>
@@ -31,14 +53,15 @@
   <% }) %>
 </div>
 <div class="row" style="justify-content:space-between;align-items:center;margin-top:24px">
-  <h2><%= t('section_shorts') %></h2>
+  <h2 style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:28px;border-left:3px solid var(--gold);padding-left:10px;"><%= t('section_shorts') %></h2>
   <a class="link" href="/shorts"><%= t('view_all') %></a>
 </div>
 <div class="grid">
   <% shorts.forEach(function(item){ %>
     <a class="card" href="/short/<%= item.ch.id %>">
-      <div class="cover" style="aspect-ratio:9/16">
-        <% if (item.work.cover) { %><img src="<%= item.work.cover %>" alt=""><% } else { %><span>Short</span><% } %>
+      <div class="cover" style="aspect-ratio:9/16;<% if(!item.work.cover){ %>background:<%- _coverGrad(item.work.slug+'s') %>;<% } %>position:relative;">
+        <% if (item.work.cover) { %><img src="<%= item.work.cover %>" alt=""><% } %>
+        <span style="position:absolute;top:10px;left:10px;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--gold);background:rgba(200,146,42,0.12);border:1px solid rgba(200,146,42,0.3);padding:3px 8px;border-radius:99px;">短剧</span>
       </div>
       <div class="body">
         <h3><%= item.ch.title %></h3>
