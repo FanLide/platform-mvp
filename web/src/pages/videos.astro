@@ -1,0 +1,34 @@
+---
+import Layout from '../layouts/Layout.astro';
+import WorkCard from '../components/WorkCard.astro';
+import { videoWorks, getUser } from '../lib/data';
+
+const user = getUser(Astro.cookies.get('session')?.value);
+const list = videoWorks();
+---
+
+<Layout title="视频 · 物語ライブラリ" description="独立视频作品（短剧 / 动画 / 短视频）" user={user} canonical={new URL('/videos', Astro.url).href}>
+  <div class="head">
+    <h1>视频</h1>
+    <p class="muted">独立视频作品。小说的衍生视频请到对应小说的章节内观看。</p>
+  </div>
+
+  {list.length === 0 ? (
+    <div class="empty">
+      <p class="muted">暂无独立视频作品。</p>
+      <p class="hint">作者可在工作台创建「视频」类型作品（写侧功能见改造阶段 5）。</p>
+    </div>
+  ) : (
+    <div class="grid">
+      {list.map((w) => <WorkCard work={w} />)}
+    </div>
+  )}
+
+  <style>
+    .head h1 { margin-bottom: 0.25rem; }
+    .muted { color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+    .empty { padding: 2rem; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+    .hint { font-size: 0.85rem; }
+  </style>
+</Layout>

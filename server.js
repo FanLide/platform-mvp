@@ -107,55 +107,25 @@ function _recordFail(ip, email) {
 }
 function _clearRate(ip, email) { _loginAttempts.delete(ip + ':' + (email || '')); }
 
+// ---------- 内容服务层（读侧领域逻辑，已抽到 services/content.js，阶段 1） ----------
+// 解构为同名标识符，原有调用点（含传入模板的引用）无需改动，行为保持一致。
+const content = require('./services/content');
+const {
+  works,
+  publicWorks,
+  findWork,
+  chaptersOf,
+  chapterHasAudioBook,
+  chapterHasShortVideo,
+  workHasAudioBook,
+  workHasShortVideo,
+  shortVideoItems,
+  getResumeChapter,
+  ratingSummary,
+  canAccess,
+} = content;
+
 // ---------- 工具函数 ----------
-function works() { return db.read().works; }
-function publicWorks() {
-  return works().filter((w) => ['serializing', 'completed'].includes(w.status));
-}
-function findWork(slugOrId) {
-  const d = db.read();
-  return d.works.find((w) => w.slug === slugOrId || w.id === slugOrId);
-}
-function chaptersOf(workId) {
-  return db.read().chapters.filter((c) => c.workId === workId).sort((a, b) => a.index - b.index);
-}
-function chapterHasAudioBook(c) {
-  return !!(c && c.variants && (c.variants.text || c.variants.audioUrl));
-}
-function chapterHasShortVideo(c) {
-  return !!(c && c.variants && c.variants.videoUrl);
-}
-function workHasAudioBook(workId) {
-  return chaptersOf(workId).some(chapterHasAudioBook);
-}
-function workHasShortVideo(workId) {
-  return chaptersOf(workId).some(chapterHasShortVideo);
-}
-function shortVideoItems() {
-  const d = db.read();
-  return d.chapters
-    .filter(chapterHasShortVideo)
-    .map((ch) => ({ ch, work: d.works.find((w) => w.id === ch.workId) }))
-    .filter((x) => x.work && ['serializing', 'completed'].includes(x.work.status))
-    .sort((a, b) => (b.ch.updatedAt || b.ch.createdAt || 0) - (a.ch.updatedAt || a.ch.createdAt || 0));
-}
-// 找最近阅读过的章节（用于"继续看"）
-function getResumeChapter(workId, userId) {
-  const d = db.read();
-  const chapterIds = new Set(d.chapters.filter((c) => c.workId === workId).map((c) => c.id));
-  const userProgress = d.progress.filter((p) => p.userId === userId && chapterIds.has(p.chapterId));
-  if (!userProgress.length) return null;
-  const latest = userProgress.reduce((best, p) => (p.updatedAt > best.updatedAt ? p : best));
-  return d.chapters.find((c) => c.id === latest.chapterId) || null;
-}
-function ratingSummary(workId) {
-  const rs = db.read().reviews.filter((r) => r.workId === workId);
-  const C = 5, m = 4.0; // 贝叶斯先验：权重5、全站均值4.0
-  const sum = rs.reduce((s, r) => s + r.rating, 0);
-  const weighted = (C * m + sum) / (C + rs.length);
-  const avg = rs.length ? sum / rs.length : 0;
-  return { count: rs.length, avg: avg.toFixed(1), weighted: weighted.toFixed(2), reviews: rs };
-}
 function logAudit(d, req, action, targetType, targetId, targetLabel, details) {
   if (!d.auditLogs) d.auditLogs = [];
   d.auditLogs.unshift({
@@ -189,6 +159,33 @@ function addAsset(d, file, title, linkedType, linkedId) {
     originalName: file.originalname,
     mime: file.mimetype,
     size: file.size || 0,
+    linkedType: linkedType || '',
+    linkedId: linkedId || '',
+    createdAt: Date.now()
+  };
+  d.assets.unshift(asset);
+  return asset;
+}
+// 由 URL 后缀猜测资产类型（直传时没有 mimetype）
+function guessAssetType(url) {
+  const u = (url || '').toLowerCase();
+  if (/\.(png|jpe?g|gif|webp|svg|avif|bmp)(\?|$)/.test(u)) return 'image';
+  if (/\.(mp3|m4a|aac|wav|ogg|flac)(\?|$)/.test(u)) return 'audio';
+  if (/\.(mp4|webm|mov|m4v|mkv)(\?|$)/.test(u)) return 'video';
+  return 'file';
+}
+// 记录「直传」资产（无 multer file，仅有 R2 公开 URL）
+function addAssetUrl(d, type, url, title, linkedType, linkedId) {
+  if (!url) return null;
+  if (!d.assets) d.assets = [];
+  const asset = {
+    id: db.id(),
+    type: type || 'file',
+    url,
+    title: title || url,
+    originalName: '',
+    mime: '',
+    size: 0,
     linkedType: linkedType || '',
     linkedId: linkedId || '',
     createdAt: Date.now()
@@ -330,16 +327,7 @@ function appHealth() {
     logs: logInfo,
   };
 }
-// 访问判定：返回 {allowed, reason}
-function canAccess(chapter, user) {
-  if (chapter.access === 'FREE') return { allowed: true };
-  if (chapter.access === 'LOGIN') return user ? { allowed: true } : { allowed: false, reason: 'login' };
-  if (chapter.access === 'PAID') {
-    if (user && (user.role === 'admin' || user.member)) return { allowed: true };
-    return { allowed: false, reason: 'paid' };
-  }
-  return { allowed: true };
-}
+// 访问判定 canAccess 已抽到 services/content.js（见上方解构导入）。
 
 // ---------- 基础监控 ----------
 app.get('/healthz', (req, res) => {
@@ -508,6 +496,27 @@ app.post('/api/progress', auth.requireLogin, csrf.protect, (req, res) => {
   else d.progress.push({ userId: req.user.id, chapterId, variant, position, updatedAt: Date.now() });
   db.write(d);
   res.json({ ok: true });
+});
+
+// 申请 R2 预签名直传 URL（作者/管理员）。浏览器拿到后把大文件直传 R2，绕过 Node。
+// R2 未配置时返回 { enabled:false }，前端据此回退到普通表单（multer）上传。
+app.post('/api/uploads/presign', auth.requireApprovedAuthor, csrf.protect, async (req, res) => {
+  try {
+    const { kind, contentType, originalName } = req.body || {};
+    const pattern = ALLOWED_TYPES[kind] || ALLOWED_TYPES.asset;
+    if (!contentType || !pattern.test(contentType)) {
+      return res.status(400).json({ ok: false, error: `不支持的文件类型（${kind || 'asset'}）：${contentType || ''}` });
+    }
+    if (!mediaStorage.R2_ENABLED) {
+      return res.json({ ok: true, enabled: false }); // 前端回退到普通上传
+    }
+    const folder = ['cover', 'audio', 'video', 'images', 'asset'].includes(kind) ? kind : 'media';
+    const presigned = await mediaStorage.presignPut({ folder, originalName, contentType });
+    res.json({ ok: true, enabled: true, ...presigned });
+  } catch (err) {
+    appLog('error', 'presign failed', { error: err.message });
+    res.status(500).json({ ok: false, error: '生成上传地址失败' });
+  }
 });
 
 // ---------- 账户 ----------
@@ -872,25 +881,41 @@ app.post('/author/work/:id/submit', auth.requireApprovedAuthor, csrf.protect, (r
 });
 
 app.get('/author/work/new', auth.requireApprovedAuthor, (req, res) => {
-  res.render('author/work-new', { error: null, noindex: true });
+  res.render('author/work-new', {
+    error: null,
+    noindex: true,
+    canUploadNovel: canAuthorUploadNovel(req.user),
+    canUploadVideo: canAuthorUploadVideo(req.user),
+  });
 });
 
 app.post('/author/work', auth.requireApprovedAuthor, upload.single('cover'), csrf.protect, persistUploadedMedia, (req, res) => {
   const d = db.read();
+  const canNovel = canAuthorUploadNovel(req.user);
+  const canVideo = canAuthorUploadVideo(req.user);
+  const formCtx = { error: null, noindex: true, canUploadNovel: canNovel, canUploadVideo: canVideo };
   const { title, slug, genre, synopsis } = req.body;
   const trimSlug = (slug || '').trim();
-  if (!title || !trimSlug) return res.render('author/work-new', { error: '标题和 slug 必填', noindex: true });
-  if (!/^[a-z0-9][a-z0-9\-_]*$/.test(trimSlug)) return res.render('author/work-new', { error: 'slug 只能含小写字母、数字、连字符', noindex: true });
-  if (d.works.some((w) => w.slug === trimSlug)) return res.render('author/work-new', { error: 'slug 已被占用，请换一个', noindex: true });
+  if (!title || !trimSlug) return res.render('author/work-new', { ...formCtx, error: '标题和 slug 必填' });
+  if (!/^[a-z0-9][a-z0-9\-_]*$/.test(trimSlug)) return res.render('author/work-new', { ...formCtx, error: 'slug 只能含小写字母、数字、连字符' });
+  if (d.works.some((w) => w.slug === trimSlug)) return res.render('author/work-new', { ...formCtx, error: 'slug 已被占用，请换一个' });
   const newLang = ['zh', 'ja', 'en'].includes(req.body.lang) ? req.body.lang : 'ja';
+  // 作品类型受作者权限约束：只能创建自己有权上传的类型
+  const allowedTypes = [];
+  if (canNovel) allowedTypes.push('novel');
+  if (canVideo) allowedTypes.push('video');
+  let type = req.body.type;
+  if (!allowedTypes.includes(type)) type = allowedTypes[0] || 'novel';
+  const coverDirect = req.body.coverUrl || '';
   const work = {
     id: db.id(),
     slug: trimSlug,
+    type,
     title,
     genre: genre || '',
     synopsis: synopsis || '',
     lang: newLang,
-    cover: req.file ? (req.file.url || mediaStorage.localUrl(req.file)) : '',
+    cover: req.file ? (req.file.url || mediaStorage.localUrl(req.file)) : coverDirect,
     status: 'draft',
     authorId: req.user.id,
     authorName: req.user.name,
@@ -898,6 +923,7 @@ app.post('/author/work', auth.requireApprovedAuthor, upload.single('cover'), csr
   };
   d.works.push(work);
   if (req.file) addAsset(d, req.file, `${title} 封面`, 'work', work.id);
+  else if (coverDirect) addAssetUrl(d, 'image', coverDirect, `${title} 封面`, 'work', work.id);
   logAudit(d, req, 'author.work.create', 'work', work.id, work.title, `author=${req.user.email}`);
   db.write(d);
   res.redirect('/author');
@@ -931,6 +957,9 @@ app.post('/author/work/:id/edit', auth.requireApprovedAuthor, upload.single('cov
   if (req.file) {
     work.cover = req.file.url || mediaStorage.localUrl(req.file);
     addAsset(d, req.file, `${work.title} 封面`, 'work', work.id);
+  } else if (req.body.coverUrl) {
+    work.cover = req.body.coverUrl;
+    addAssetUrl(d, 'image', req.body.coverUrl, `${work.title} 封面`, 'work', work.id);
   }
   if (work.status === 'pending_review') {
     work.status = 'draft';
@@ -980,30 +1009,34 @@ app.post('/author/work/:id/chapter',
     const canNovel = canAuthorUploadNovel(req.user);
     const canVideo = canAuthorUploadVideo(req.user);
     const text = canNovel ? (req.body.text || '') : '';
-    const hasAudio = canNovel && !!files.audio;
-    const hasVideo = canVideo && !!files.video;
+    // 直传 URL（浏览器已把大文件直传 R2，表单回填公开 URL）；无则走 multer 文件
+    const audioUrlDirect = canNovel ? (req.body.audioUrl || '') : '';
+    const videoUrlDirect = canVideo ? (req.body.videoUrl || '') : '';
+    const imageUrlsDirect = canNovel ? [].concat(req.body.imageUrls || []).filter(Boolean) : [];
+    const hasAudio = canNovel && (!!files.audio || !!audioUrlDirect);
+    const hasVideo = canVideo && (!!files.video || !!videoUrlDirect);
     if (!canNovel && !hasVideo) {
       return res.render('author/chapter-new', { work, error: '视频作者需要上传短视频文件', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
     }
-    if (!canVideo && files.video) {
+    if (!canVideo && (files.video || req.body.videoUrl)) {
       return res.render('author/chapter-new', { work, error: '当前作者类型不能上传视频', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
     }
-    if (!canNovel && (req.body.text || files.audio || files.images)) {
+    if (!canNovel && (req.body.text || files.audio || files.images || req.body.audioUrl)) {
       return res.render('author/chapter-new', { work, error: '当前作者类型不能上传小说/有声内容', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
     }
     const title = req.body.title || '未命名内容';
+    const audioUrl = files.audio ? (files.audio[0].url || mediaStorage.localUrl(files.audio[0])) : audioUrlDirect;
+    const videoUrl = files.video ? (files.video[0].url || mediaStorage.localUrl(files.video[0])) : videoUrlDirect;
+    const imageUrls = canNovel
+      ? (files.images ? files.images.map((f) => f.url || mediaStorage.localUrl(f)) : imageUrlsDirect)
+      : [];
     const chapter = {
       id: db.id(),
       workId: work.id,
       index: parseInt(req.body.index, 10) || chaptersOf(work.id).length,
       title,
       access: 'FREE',
-      variants: {
-        text,
-        audioUrl: hasAudio ? (files.audio[0].url || mediaStorage.localUrl(files.audio[0])) : '',
-        videoUrl: hasVideo ? (files.video[0].url || mediaStorage.localUrl(files.video[0])) : '',
-        imageUrls: canNovel && files.images ? files.images.map((f) => f.url || mediaStorage.localUrl(f)) : []
-      },
+      variants: { text, audioUrl, videoUrl, imageUrls },
       authorId: req.user.id,
       createdAt: Date.now()
     };
@@ -1012,9 +1045,12 @@ app.post('/author/work/:id/chapter',
       work.status = 'draft';
       work.reviewNote = '作者更新内容后退回草稿，请重新提交审核。';
     }
-    if (hasAudio) addAsset(d, files.audio[0], `${chapter.title} 音频`, 'chapter', chapter.id);
-    if (hasVideo) addAsset(d, files.video[0], `${chapter.title} 视频`, 'chapter', chapter.id);
+    if (files.audio) addAsset(d, files.audio[0], `${chapter.title} 音频`, 'chapter', chapter.id);
+    else if (audioUrlDirect) addAssetUrl(d, 'audio', audioUrlDirect, `${chapter.title} 音频`, 'chapter', chapter.id);
+    if (files.video) addAsset(d, files.video[0], `${chapter.title} 视频`, 'chapter', chapter.id);
+    else if (videoUrlDirect) addAssetUrl(d, 'video', videoUrlDirect, `${chapter.title} 视频`, 'chapter', chapter.id);
     if (canNovel && files.images) files.images.forEach((f, i) => addAsset(d, f, `${chapter.title} 配图 ${i + 1}`, 'chapter', chapter.id));
+    else if (canNovel && imageUrlsDirect.length) imageUrlsDirect.forEach((u, i) => addAssetUrl(d, 'image', u, `${chapter.title} 配图 ${i + 1}`, 'chapter', chapter.id));
     logAudit(d, req, 'author.chapter.create', 'chapter', chapter.id, chapter.title, `work=${work.title}`);
     db.write(d);
     res.redirect('/author');
@@ -1057,10 +1093,10 @@ app.post('/author/chapter/:id/edit',
     if (!title) {
       return res.render('author/chapter-edit', { work, ch, error: '标题必填', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
     }
-    if (!canVideo && files.video) {
+    if (!canVideo && (files.video || req.body.videoUrl)) {
       return res.render('author/chapter-edit', { work, ch, error: '当前作者类型不能上传视频', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
     }
-    if (!canNovel && (text || files.audio || files.images || clearAudio === '1' || clearImages === '1')) {
+    if (!canNovel && (text || files.audio || req.body.audioUrl || files.images || clearAudio === '1' || clearImages === '1')) {
       return res.render('author/chapter-edit', { work, ch, error: '当前作者类型不能编辑小说/有声内容', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
     }
 
@@ -1071,10 +1107,16 @@ app.post('/author/chapter/:id/edit',
     if (canNovel && files.audio) {
       ch.variants.audioUrl = files.audio[0].url || mediaStorage.localUrl(files.audio[0]);
       addAsset(d, files.audio[0], `${ch.title} 音频`, 'chapter', ch.id);
+    } else if (canNovel && req.body.audioUrl) {
+      ch.variants.audioUrl = req.body.audioUrl;
+      addAssetUrl(d, 'audio', req.body.audioUrl, `${ch.title} 音频`, 'chapter', ch.id);
     } else if (canNovel && clearAudio === '1') ch.variants.audioUrl = '';
     if (canVideo && files.video) {
       ch.variants.videoUrl = files.video[0].url || mediaStorage.localUrl(files.video[0]);
       addAsset(d, files.video[0], `${ch.title} 视频`, 'chapter', ch.id);
+    } else if (canVideo && req.body.videoUrl) {
+      ch.variants.videoUrl = req.body.videoUrl;
+      addAssetUrl(d, 'video', req.body.videoUrl, `${ch.title} 视频`, 'chapter', ch.id);
     } else if (canVideo && clearVideo === '1') ch.variants.videoUrl = '';
     if (!Array.isArray(ch.variants.imageUrls)) ch.variants.imageUrls = [];
     if (canNovel && clearImages === '1') ch.variants.imageUrls = [];
@@ -1204,8 +1246,11 @@ app.get('/admin/media', auth.requireAdmin, (req, res) => {
 });
 app.post('/admin/media', auth.requireAdmin, upload.single('asset'), csrf.protect, persistUploadedMedia, (req, res) => {
   const d = db.read();
-  if (!req.file) return res.render('admin/media', { assets: d.assets || [], error: '请选择文件', noindex: true });
-  const asset = addAsset(d, req.file, req.body.title || '', 'media', '');
+  const assetUrl = req.body.assetUrl || '';
+  if (!req.file && !assetUrl) return res.render('admin/media', { assets: d.assets || [], error: '请选择文件', noindex: true });
+  const asset = req.file
+    ? addAsset(d, req.file, req.body.title || '', 'media', '')
+    : addAssetUrl(d, guessAssetType(assetUrl), assetUrl, req.body.title || '', 'media', '');
   logAudit(d, req, 'asset.create', 'asset', asset.id, asset.title, asset.url);
   db.write(d);
   res.redirect('/admin/media');
@@ -1378,13 +1423,16 @@ app.post('/admin/work', auth.requireAdmin, upload.single('cover'), csrf.protect,
   if (!/^[a-z0-9][a-z0-9\-_]*$/.test(trimSlug)) return res.render('admin/work-new', { error: 'slug 只能含小写字母、数字、连字符' });
   if (d.works.some((w) => w.slug === trimSlug)) return res.render('admin/work-new', { error: 'slug 已被占用，请换一个' });
   const newLang = ['zh', 'ja', 'en'].includes(req.body.lang) ? req.body.lang : 'ja';
+  const coverDirect = req.body.coverUrl || '';
   const work = {
-    id: db.id(), slug: trimSlug, title, genre: genre || '', synopsis: synopsis || '',
+    id: db.id(), slug: trimSlug, type: ['novel', 'video'].includes(req.body.type) ? req.body.type : 'novel',
+    title, genre: genre || '', synopsis: synopsis || '',
     lang: newLang,
-    cover: req.file ? (req.file.url || mediaStorage.localUrl(req.file)) : '', status: 'draft', createdAt: Date.now()
+    cover: req.file ? (req.file.url || mediaStorage.localUrl(req.file)) : coverDirect, status: 'draft', createdAt: Date.now()
   };
   d.works.push(work);
   if (req.file) addAsset(d, req.file, `${title} 封面`, 'work', work.id);
+  else if (coverDirect) addAssetUrl(d, 'image', coverDirect, `${title} 封面`, 'work', work.id);
   logAudit(d, req, 'work.create', 'work', work.id, work.title, `slug=${work.slug}`);
   db.write(d);
   res.redirect('/admin');
@@ -1405,6 +1453,9 @@ app.post('/admin/work/:id/chapter', auth.requireAdmin,
     if (!work) return res.status(404).send('作品不存在');
     const { title, index, access, text } = req.body;
     const files = req.files || {};
+    const audioUrlDirect = req.body.audioUrl || '';
+    const videoUrlDirect = req.body.videoUrl || '';
+    const imageUrlsDirect = [].concat(req.body.imageUrls || []).filter(Boolean);
     const chapter = {
       id: db.id(), workId: work.id,
       index: parseInt(index, 10) || chaptersOf(work.id).length,
@@ -1412,16 +1463,19 @@ app.post('/admin/work/:id/chapter', auth.requireAdmin,
       access: ['FREE', 'LOGIN', 'PAID'].includes(access) ? access : 'FREE',
       variants: {
         text: text || '',
-        audioUrl: files.audio ? (files.audio[0].url || mediaStorage.localUrl(files.audio[0])) : '',
-        videoUrl: files.video ? (files.video[0].url || mediaStorage.localUrl(files.video[0])) : '',
-        imageUrls: files.images ? files.images.map((f) => f.url || mediaStorage.localUrl(f)) : []
+        audioUrl: files.audio ? (files.audio[0].url || mediaStorage.localUrl(files.audio[0])) : audioUrlDirect,
+        videoUrl: files.video ? (files.video[0].url || mediaStorage.localUrl(files.video[0])) : videoUrlDirect,
+        imageUrls: files.images ? files.images.map((f) => f.url || mediaStorage.localUrl(f)) : imageUrlsDirect
       },
       createdAt: Date.now()
     };
     d.chapters.push(chapter);
     if (files.audio) addAsset(d, files.audio[0], `${chapter.title} 音频`, 'chapter', chapter.id);
+    else if (audioUrlDirect) addAssetUrl(d, 'audio', audioUrlDirect, `${chapter.title} 音频`, 'chapter', chapter.id);
     if (files.video) addAsset(d, files.video[0], `${chapter.title} 视频`, 'chapter', chapter.id);
+    else if (videoUrlDirect) addAssetUrl(d, 'video', videoUrlDirect, `${chapter.title} 视频`, 'chapter', chapter.id);
     if (files.images) files.images.forEach((f, i) => addAsset(d, f, `${chapter.title} 配图 ${i + 1}`, 'chapter', chapter.id));
+    else if (imageUrlsDirect.length) imageUrlsDirect.forEach((u, i) => addAssetUrl(d, 'image', u, `${chapter.title} 配图 ${i + 1}`, 'chapter', chapter.id));
     logAudit(d, req, 'chapter.create', 'chapter', chapter.id, chapter.title, `work=${work.title}`);
     db.write(d);
     res.redirect('/admin');
@@ -1466,10 +1520,18 @@ app.post('/admin/chapter/:id/edit', auth.requireAdmin,
       ch.variants.audioUrl = files.audio[0].url || mediaStorage.localUrl(files.audio[0]);
       addAsset(d, files.audio[0], `${ch.title} 音频`, 'chapter', ch.id);
     }
+    else if (req.body.audioUrl) {
+      ch.variants.audioUrl = req.body.audioUrl;
+      addAssetUrl(d, 'audio', req.body.audioUrl, `${ch.title} 音频`, 'chapter', ch.id);
+    }
     else if (clearAudio === '1') ch.variants.audioUrl = '';
     if (files.video) {
       ch.variants.videoUrl = files.video[0].url || mediaStorage.localUrl(files.video[0]);
       addAsset(d, files.video[0], `${ch.title} 视频`, 'chapter', ch.id);
+    }
+    else if (req.body.videoUrl) {
+      ch.variants.videoUrl = req.body.videoUrl;
+      addAssetUrl(d, 'video', req.body.videoUrl, `${ch.title} 视频`, 'chapter', ch.id);
     }
     else if (clearVideo === '1') ch.variants.videoUrl = '';
     if (!Array.isArray(ch.variants.imageUrls)) ch.variants.imageUrls = [];
@@ -1508,10 +1570,14 @@ app.post('/admin/work/:id/edit', auth.requireAdmin, upload.single('cover'), csrf
   work.genre = genre || '';
   work.synopsis = synopsis || '';
   if (['draft', 'pending_review', 'serializing', 'completed', 'unlisted'].includes(status)) work.status = status;
+  if (['novel', 'video'].includes(req.body.type)) work.type = req.body.type;
   if (['zh', 'ja', 'en'].includes(req.body.lang)) work.lang = req.body.lang;
   if (req.file) {
     work.cover = req.file.url || mediaStorage.localUrl(req.file);
     addAsset(d, req.file, `${work.title} 封面`, 'work', work.id);
+  } else if (req.body.coverUrl) {
+    work.cover = req.body.coverUrl;
+    addAssetUrl(d, 'image', req.body.coverUrl, `${work.title} 封面`, 'work', work.id);
   }
   work.updatedAt = Date.now();
   logAudit(d, req, 'work.update', 'work', work.id, work.title, `status=${work.status}`);

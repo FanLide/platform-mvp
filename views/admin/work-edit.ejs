@@ -1,10 +1,15 @@
 <%- include('../partials/header', { pageTitle: '编辑作品' }) %>
-<form class="form" method="post" action="/admin/work/<%= work.id %>/edit" enctype="multipart/form-data">
+<form class="form" method="post" action="/admin/work/<%= work.id %>/edit" enctype="multipart/form-data" data-direct-upload>
   <h1>编辑作品</h1>
   <% if (error) { %><div class="err"><%= error %></div><% } %>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <label>标题 *</label><input name="title" value="<%= work.title %>" required />
   <label>slug（网址用，仅限小写字母/数字/连字符） *</label><input name="slug" value="<%= work.slug %>" required pattern="[a-z0-9][a-z0-9\-_]*" />
+  <label>作品类型</label>
+  <select name="type">
+    <option value="novel" <%= (work.type||'novel')==='novel'?'selected':'' %>>小说（文字 / 有声）</option>
+    <option value="video" <%= work.type==='video'?'selected':'' %>>视频（独立视频作品）</option>
+  </select>
   <label>题材</label><input name="genre" value="<%= work.genre || '' %>" placeholder="历史穿越" />
   <label>内容语言</label>
   <select name="lang">
@@ -25,10 +30,12 @@
   <% if (work.cover) { %>
     <div style="margin-bottom:8px"><img src="<%= work.cover %>" style="height:80px;border-radius:4px;border:1px solid #ddd"></div>
   <% } %>
-  <input type="file" name="cover" accept="image/*" />
+  <input type="file" name="cover" accept="image/*" data-r2 data-kind="cover" data-url-field="coverUrl" />
+  <p class="muted" data-upload-status aria-live="polite"></p>
   <p style="margin-top:16px">
-    <button class="btn primary">保存</button>
+    <button type="submit" class="btn primary">保存</button>
     <a class="btn ghost" href="/admin">取消</a>
   </p>
 </form>
+<script src="/static/js/r2-direct-upload.js" defer></script>
 <%- include('../partials/footer') %>

@@ -1,5 +1,5 @@
 <%- include('../partials/header', { pageTitle: '编辑作者作品', noindex: true }) %>
-<form class="form" method="post" action="/author/work/<%= work.id %>/edit" enctype="multipart/form-data">
+<form class="form" method="post" action="/author/work/<%= work.id %>/edit" enctype="multipart/form-data" data-direct-upload>
   <h1>编辑作品</h1>
   <p class="muted">仅草稿和待审核作品可编辑；待审核作品编辑后会退回草稿。</p>
   <% if (error) { %><div class="err"><%= error %></div><% } %>
@@ -16,10 +16,12 @@
   <label>简介</label><textarea name="synopsis"><%= work.synopsis || '' %></textarea>
   <label>封面图（重新上传可替换）</label>
   <% if (work.cover) { %><div style="margin-bottom:8px"><img src="<%= work.cover %>" style="height:80px;border-radius:4px;border:1px solid var(--line)"></div><% } %>
-  <input type="file" name="cover" accept="image/*" />
+  <input type="file" name="cover" accept="image/*" data-r2 data-kind="cover" data-url-field="coverUrl" />
+  <p class="muted" data-upload-status aria-live="polite"></p>
   <p style="margin-top:16px">
-    <button class="btn primary">保存</button>
+    <button type="submit" class="btn primary">保存</button>
     <a class="btn ghost" href="/author">取消</a>
   </p>
 </form>
+<script src="/static/js/r2-direct-upload.js" defer></script>
 <%- include('../partials/footer') %>

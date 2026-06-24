@@ -1,0 +1,53 @@
+---
+import Layout from '../layouts/Layout.astro';
+import WorkCard from '../components/WorkCard.astro';
+import { novelWorks, videoWorks, getUser } from '../lib/data';
+
+const user = getUser(Astro.cookies.get('session')?.value);
+const novels = novelWorks();
+const videos = videoWorks();
+const featured = novels.slice(0, 6);
+---
+
+<Layout title="物語ライブラリ · 小说与视频" description="小说 · 有声 · 视频内容平台" user={user} canonical={new URL('/', Astro.url).href}>
+  <section class="hero">
+    <h1>物語ライブラリ</h1>
+    <p>小说为主，有声与视频作为作品的一部分。</p>
+  </section>
+
+  <section>
+    <div class="row">
+      <h2>小说</h2>
+      <a href="/novels">查看全部（{novels.length}）→</a>
+    </div>
+    {featured.length === 0 ? (
+      <p class="muted">暂无作品。</p>
+    ) : (
+      <div class="grid">
+        {featured.map((w) => <WorkCard work={w} />)}
+      </div>
+    )}
+  </section>
+
+  {videos.length > 0 && (
+    <section>
+      <div class="row">
+        <h2>视频</h2>
+        <a href="/videos">查看全部（{videos.length}）→</a>
+      </div>
+      <div class="grid">
+        {videos.slice(0, 6).map((w) => <WorkCard work={w} />)}
+      </div>
+    </section>
+  )}
+
+  <style>
+    .hero { padding: 1rem 0 1.5rem; }
+    .hero h1 { margin: 0 0 0.25rem; }
+    .hero p { margin: 0; color: var(--muted); }
+    .row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+    .row a { font-size: 0.85rem; text-decoration: none; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem; margin: 0.75rem 0 1.5rem; }
+    .muted { color: var(--muted); }
+  </style>
+</Layout>

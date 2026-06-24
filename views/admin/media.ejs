@@ -5,7 +5,7 @@
   <a class="btn ghost" href="/admin">返回内容管理</a>
 </div>
 
-<form class="panel" method="post" action="/admin/media" enctype="multipart/form-data">
+<form class="panel" method="post" action="/admin/media" enctype="multipart/form-data" data-direct-upload>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <% if (error) { %><div class="err"><%= error %></div><% } %>
   <div class="row" style="align-items:flex-end">
@@ -15,11 +15,13 @@
     </div>
     <div style="flex:1;min-width:220px">
       <label>文件</label>
-      <input type="file" name="asset" accept="image/*,audio/*,video/*" required />
+      <input type="file" name="asset" accept="image/*,audio/*,video/*" required data-r2 data-kind="asset" data-url-field="assetUrl" />
     </div>
-    <button class="btn primary">上传到媒体库</button>
+    <button type="submit" class="btn primary">上传到媒体库</button>
   </div>
+  <p class="muted" data-upload-status aria-live="polite" style="margin:8px 0 0"></p>
 </form>
+<script src="/static/js/r2-direct-upload.js" defer></script>
 
 <div class="grid">
   <% assets.forEach(function(a){ %>

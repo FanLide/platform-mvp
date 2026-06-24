@@ -1,0 +1,31 @@
+---
+import type { Work } from '../lib/data';
+interface Props { work: Work; }
+const { work } = Astro.props;
+---
+<a class="work-card" href={`/work/${work.slug}`}>
+  <div class="cover" style={work.cover ? `background-image:url(${work.cover})` : undefined}>
+    {!work.cover && <span class="ph">{work.title.slice(0, 1)}</span>}
+  </div>
+  <div class="meta">
+    <strong class="title">{work.title}</strong>
+    <div class="badges">
+      {work.hasAudio && <span class="badge">🎧 有声</span>}
+      {work.hasVideo && <span class="badge">🎬 视频</span>}
+      {work.genre && <span class="badge ghost">{work.genre}</span>}
+    </div>
+    <p class="synopsis">{(work.synopsis || '').slice(0, 60)}</p>
+  </div>
+  <style>
+    .work-card { display: flex; gap: 0.9rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: inherit; }
+    .work-card:hover { border-color: #8886; }
+    .cover { flex: 0 0 64px; height: 88px; border-radius: 6px; background: #8882 center/cover no-repeat; display: grid; place-items: center; }
+    .cover .ph { font-size: 1.6rem; font-weight: 700; color: var(--muted); }
+    .meta { min-width: 0; }
+    .title { display: block; }
+    .badges { margin: 0.3rem 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .badge { font-size: 0.72rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: #8883; }
+    .badge.ghost { background: transparent; border: 1px solid var(--line); }
+    .synopsis { margin: 0; font-size: 0.85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  </style>
+</a>

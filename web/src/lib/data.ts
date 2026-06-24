@@ -1,0 +1,133 @@
+// Astro ↔ 现有后端的数据桥（阶段 2/3，决策 1：同进程 import services/）
+//
+// 用 createRequire 在「运行时」按真实文件路径加载仓库根的 CommonJS 模块，
+// 而不是让 Vite 把它打包进 Astro 产物——这样 services/content.js → lib/db.js
+// 内部的 __dirname、fs 读取 data/db.json 等仍指向真实位置，路径不会被破坏。
+
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Work, Chapter } from '../../../lib/types';
+
+const require = createRequire(import.meta.url);
+
+// 当前文件：web/src/lib/data.ts → 上溯三级到仓库根
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../');
+
+// ---------- 当前用户（精简结构，与 Express req.user 一致） ----------
+export interface CurrentUser {
+  id: string;
+  name: string;
+  email: string;
+  role: 'admin' | 'user';
+  member: boolean;
+  emailVerified: boolean;
+  authorStatus?: string;
+  authorType?: string;
+}
+
+export interface AccessResult {
+  allowed: boolean;
+  reason?: 'login' | 'paid';
+}
+
+export interface RatingSummary {
+  count: number;
+  avg: string;
+  weighted: string;
+  reviews: Array<{ userName: string; rating: number; body: string; createdAt: number }>;
+}
+
+export interface ProgressPositions {
+  text: number;
+  audio: number;
+  video: number;
+}
+
+interface ContentService {
+  novelWorks(): Work[];
+  videoWorks(): Work[];
+  audioNovels(): Work[];
+  publicWorks(): Work[];
+  findWork(slugOrId: string): Work | undefined;
+  chaptersOf(workId: string): Chapter[];
+  findChapter(id: string): Chapter | null;
+  getProgress(userId: string, chapterId: string): ProgressPositions;
+  libraryItems(userId: string): Array<{ work: Work; resume: Chapter | null }>;
+  inLibrary(userId: string, workId: string): boolean;
+  readingHistory(userId: string): Array<{ work: Work; ch: Chapter; variant: string; position: number; updatedAt: number }>;
+  ratingSummary(workId: string): RatingSummary;
+  getResumeChapter(workId: string, userId: string): Chapter | null;
+  canAccess(chapter: Pick<Chapter, 'access'>, user: CurrentUser | null): AccessResult;
+}
+
+interface AuthModule {
+  userFromToken(db: unknown, token?: string): CurrentUser | null;
+}
+interface DbModule {
+  read(): unknown;
+}
+interface MarkedModule {
+  parse(md: string): string;
+}
+
+const content = require(path.join(repoRoot, 'services', 'content.js')) as ContentService;
+const auth = require(path.join(repoRoot, 'lib', 'auth.js')) as AuthModule;
+const db = require(path.join(repoRoot, 'lib', 'db.js')) as DbModule;
+const marked = require(path.join(repoRoot, 'node_modules', 'marked')) as MarkedModule;
+
+// ---------- 频道 / 作品 / 章节 ----------
+export function novelWorks(): Work[] {
+  return content.novelWorks();
+}
+export function videoWorks(): Work[] {
+  return content.videoWorks();
+}
+export function audioNovels(): Work[] {
+  return content.audioNovels();
+}
+export function findWork(slugOrId: string): Work | undefined {
+  return content.findWork(slugOrId);
+}
+export function chaptersOf(workId: string): Chapter[] {
+  return content.chaptersOf(workId);
+}
+export function findChapter(id: string): Chapter | null {
+  return content.findChapter(id);
+}
+export function getProgress(userId: string, chapterId: string): ProgressPositions {
+  return content.getProgress(userId, chapterId);
+}
+export function libraryItems(userId: string) {
+  return content.libraryItems(userId);
+}
+export function inLibrary(userId: string, workId: string): boolean {
+  return content.inLibrary(userId, workId);
+}
+export function readingHistory(userId: string) {
+  return content.readingHistory(userId);
+}
+export function ratingSummary(workId: string): RatingSummary {
+  return content.ratingSummary(workId);
+}
+export function getResumeChapter(workId: string, userId: string): Chapter | null {
+  return content.getResumeChapter(workId, userId);
+}
+
+// ---------- 访问控制 ----------
+export function canAccess(chapter: Pick<Chapter, 'access'>, user: CurrentUser | null): AccessResult {
+  return content.canAccess(chapter, user);
+}
+
+// ---------- 当前用户：从 session cookie 解析 ----------
+// 传入 Astro.cookies.get('session')?.value
+export function getUser(sessionToken?: string): CurrentUser | null {
+  return auth.userFromToken(db, sessionToken);
+}
+
+// ---------- Markdown 渲染（复用根 node_modules 的 marked） ----------
+export function renderMarkdown(md?: string): string {
+  return md ? marked.parse(md) : '';
+}
+
+export type { Work, Chapter };

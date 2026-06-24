@@ -1,0 +1,72 @@
+---
+import type { CurrentUser } from '../lib/data';
+
+interface Props {
+  title?: string;
+  description?: string;
+  user?: CurrentUser | null;
+  noindex?: boolean;
+  canonical?: string;
+}
+const {
+  title = '物語ライブラリ',
+  description = '小说 · 视频内容平台',
+  user = null,
+  noindex = false,
+  canonical,
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    <title>{title}</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <a href="/" class="brand">物語ライブラリ</a>
+      <nav>
+        <a href="/novels">小说</a>
+        <a href="/videos">视频</a>
+      </nav>
+      <div class="spacer"></div>
+      <div class="account">
+        {user ? (
+          <>
+            <span class="who">{user.name}</span>
+            <a href="/library">书架</a>
+            <a href="/history">历史</a>
+            <a href="/profile">我的</a>
+          </>
+        ) : (
+          <a href="/login">登录</a>
+        )}
+      </div>
+    </header>
+    <main>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <small>内容平台 MVP · Astro 前端（小说线，阶段 3）</small>
+    </footer>
+
+    <style>
+      :root { color-scheme: light dark; --line: #8884; --muted: #8889; }
+      * { box-sizing: border-box; }
+      body { font-family: system-ui, -apple-system, "Hiragino Sans", "Microsoft YaHei", sans-serif; margin: 0; line-height: 1.65; }
+      .site-header { display: flex; align-items: center; gap: 1.25rem; padding: 0.85rem 1.5rem; border-bottom: 1px solid var(--line); }
+      .brand { font-weight: 700; text-decoration: none; color: inherit; }
+      nav a, .account a { margin-right: 1rem; text-decoration: none; color: inherit; }
+      .spacer { flex: 1; }
+      .account .who { color: var(--muted); margin-right: 0.75rem; }
+      main { max-width: 920px; margin: 0 auto; padding: 1.5rem; }
+      .site-footer { max-width: 920px; margin: 2rem auto; padding: 1rem 1.5rem; color: var(--muted); border-top: 1px solid var(--line); }
+      a { color: inherit; }
+    </style>
+  </body>
+</html>

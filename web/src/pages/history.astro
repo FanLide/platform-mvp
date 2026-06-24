@@ -1,0 +1,46 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getUser, readingHistory } from '../lib/data';
+
+const user = getUser(Astro.cookies.get('session')?.value);
+if (!user) {
+  return Astro.redirect('/login?next=/history');
+}
+const history = readingHistory(user.id);
+const variantLabel: Record<string, string> = { text: '文字', audio: '有声', video: '视频' };
+
+function fmt(ts: number): string {
+  try { return new Date(ts).toLocaleString('zh-CN', { hour12: false }); } catch { return ''; }
+}
+---
+
+<Layout title="阅读历史 · 物語ライブラリ" user={user} noindex={true}>
+  <h1>阅读历史</h1>
+  {history.length === 0 ? (
+    <p class="muted">还没有阅读记录。</p>
+  ) : (
+    <ul class="list">
+      {history.map(({ work, ch, variant, updatedAt }) => (
+        <li>
+          <a class="ch" href={`/chapter/${ch.id}`}>{ch.title}</a>
+          <span class="meta">
+            <a href={`/work/${work.slug}`}>{work.title}</a>
+            <span class="tag">{variantLabel[variant] ?? variant}</span>
+            <time>{fmt(updatedAt)}</time>
+          </span>
+        </li>
+      ))}
+    </ul>
+  )}
+
+  <style>
+    .muted { color: var(--muted); }
+    .list { list-style: none; padding: 0; }
+    .list li { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+    .ch { font-weight: 600; text-decoration: none; display: block; }
+    .meta { display: flex; gap: 0.6rem; align-items: center; font-size: 0.82rem; color: var(--muted); margin-top: 0.2rem; }
+    .meta a { color: inherit; }
+    .tag { padding: 0 0.4rem; border: 1px solid var(--line); border-radius: 999px; }
+    time { margin-left: auto; }
+  </style>
+</Layout>

@@ -1,0 +1,149 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { findWork, chaptersOf, ratingSummary, getResumeChapter, getUser, inLibrary } from '../../lib/data';
+
+const { slug } = Astro.params;
+const user = getUser(Astro.cookies.get('session')?.value);
+const work = slug ? findWork(slug) : undefined;
+
+if (!work) {
+  return new Response('作品不存在', { status: 404 });
+}
+
+const chapters = chaptersOf(work.id);
+const rating = ratingSummary(work.id);
+const resume = user ? getResumeChapter(work.id, user.id) : null;
+const saved = user ? inLibrary(user.id, work.id) : false;
+// CSRF token：由 Express（同源反代）在登录等请求时下发；收藏/评价表单 POST 到 Express
+const csrfToken = Astro.cookies.get('csrf')?.value ?? '';
+
+const accessLabel: Record<string, string> = { FREE: '免费', LOGIN: '登录可见', PAID: '会员' };
+const noindex = ['draft', 'unlisted'].includes(work.status);
+const isVideo = work.type === 'video';
+const unitLabel = isVideo ? '剧集' : '章节';
+const resumeLabel = isVideo ? '继续观看' : '继续阅读';
+
+function fmtDate(ts: number): string {
+  try { return new Date(ts).toLocaleDateString('zh-CN'); } catch { return ''; }
+}
+---
+
+<Layout
+  title={`${work.title} · 物語ライブラリ`}
+  description={(work.synopsis || '').slice(0, 160)}
+  user={user}
+  noindex={noindex}
+  canonical={new URL(`/work/${work.slug}`, Astro.url).href}
+>
+  <article class="work">
+    <header class="top">
+      <div class="cover" style={work.cover ? `background-image:url(${work.cover})` : undefined}>
+        {!work.cover && <span class="ph">{work.title.slice(0, 1)}</span>}
+      </div>
+      <div class="info">
+        <h1>{work.title}</h1>
+        <div class="badges">
+          {work.hasAudio && <span class="badge">🎧 有声</span>}
+          {work.hasVideo && <span class="badge">🎬 含视频</span>}
+          {work.genre && <span class="badge ghost">{work.genre}</span>}
+        </div>
+        <p class="rating">★ {rating.weighted}　<span class="muted">（{rating.count} 人评价）</span></p>
+        <p class="synopsis">{work.synopsis}</p>
+        <p class="actions">
+          {resume && <a class="btn" href={`/chapter/${resume.id}`}>{resumeLabel}：{resume.title}</a>}
+          {user ? (
+            <form method="post" action={saved ? `/library/${work.id}/remove` : `/library/${work.id}`} class="inline">
+              <input type="hidden" name="_csrf" value={csrfToken} />
+              <button type="submit" class="btn ghost">{saved ? '★ 已收藏（取消）' : '☆ 收藏'}</button>
+            </form>
+          ) : (
+            <a class="btn ghost" href={`/login?next=/work/${work.slug}`}>登录后收藏</a>
+          )}
+        </p>
+      </div>
+    </header>
+
+    <section>
+      <h2>{unitLabel}（{chapters.length}）</h2>
+      <ol class="chapters">
+        {chapters.map((c) => (
+          <li>
+            <a href={`/chapter/${c.id}`}>{c.title}</a>
+            <span class="tags">
+              <span class={`acc acc-${c.access}`}>{accessLabel[c.access] ?? c.access}</span>
+              {c.variants.audioUrl && <span class="tag">🎧</span>}
+              {c.variants.videoUrl && <span class="tag">🎬</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="reviews">
+      <h2>评价（{rating.count}）</h2>
+      {user ? (
+        <form method="post" action={`/work/${work.id}/review`} class="review-form">
+          <input type="hidden" name="_csrf" value={csrfToken} />
+          <label>评分
+            <select name="rating">
+              <option value="5">★★★★★</option>
+              <option value="4">★★★★</option>
+              <option value="3">★★★</option>
+              <option value="2">★★</option>
+              <option value="1">★</option>
+            </select>
+          </label>
+          <textarea name="body" rows="3" placeholder="写下你的评价（可选）"></textarea>
+          <button type="submit" class="btn">提交评价</button>
+        </form>
+      ) : (
+        <p class="muted"><a href={`/login?next=/work/${work.slug}`}>登录</a>后可评价。</p>
+      )}
+
+      {rating.reviews.length === 0 ? (
+        <p class="muted">还没有评价。</p>
+      ) : (
+        <ul class="review-list">
+          {rating.reviews.slice().reverse().map((r) => (
+            <li>
+              <div class="rhead"><strong>{r.userName}</strong><span class="stars">{'★'.repeat(r.rating)}</span><time>{fmtDate(r.createdAt)}</time></div>
+              {r.body && <p>{r.body}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  </article>
+
+  <style>
+    .top { display: flex; gap: 1.25rem; flex-wrap: wrap; }
+    .cover { flex: 0 0 132px; height: 180px; border-radius: 8px; background: #8882 center/cover no-repeat; display: grid; place-items: center; }
+    .cover .ph { font-size: 3rem; font-weight: 700; color: var(--muted); }
+    .info { min-width: 240px; flex: 1; }
+    .info h1 { margin: 0 0 0.4rem; }
+    .badges { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+    .badge { font-size: 0.74rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: #8883; }
+    .badge.ghost { background: transparent; border: 1px solid var(--line); }
+    .rating { margin: 0.3rem 0; }
+    .muted { color: var(--muted); }
+    .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+    .inline { display: inline; margin: 0; }
+    .reviews { margin-top: 1.5rem; }
+    .review-form { display: flex; flex-direction: column; gap: 0.5rem; max-width: 480px; margin-bottom: 1rem; }
+    .review-form select, .review-form textarea { font: inherit; padding: 0.3rem; }
+    .review-list { list-style: none; padding: 0; }
+    .review-list li { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+    .rhead { display: flex; gap: 0.6rem; align-items: center; font-size: 0.85rem; }
+    .rhead .stars { color: #e0a000; }
+    .rhead time { margin-left: auto; color: var(--muted); }
+    .synopsis { color: #888c; }
+    .btn { display: inline-block; padding: 0.45rem 0.9rem; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+    .chapters { padding-left: 1.2rem; }
+    .chapters li { margin: 0.35rem 0; display: flex; justify-content: space-between; gap: 1rem; }
+    .chapters a { text-decoration: none; }
+    .tags { display: flex; gap: 0.35rem; align-items: center; white-space: nowrap; }
+    .acc { font-size: 0.72rem; padding: 0.02rem 0.4rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+    .acc-PAID { color: #c93; border-color: #c936; }
+    .acc-LOGIN { color: #59c; border-color: #59c6; }
+  </style>
+</Layout>

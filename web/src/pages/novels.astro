@@ -1,0 +1,37 @@
+---
+import Layout from '../layouts/Layout.astro';
+import WorkCard from '../components/WorkCard.astro';
+import { novelWorks, getUser } from '../lib/data';
+
+const user = getUser(Astro.cookies.get('session')?.value);
+const audioOnly = Astro.url.searchParams.get('audio') === '1';
+
+let list = novelWorks();
+if (audioOnly) list = list.filter((w) => w.hasAudio);
+---
+
+<Layout title="小说 · 物語ライブラリ" description="文字 / 有声一体的小说作品" user={user} canonical={new URL('/novels', Astro.url).href}>
+  <div class="head">
+    <h1>小说</h1>
+    <div class="filters">
+      <a class={!audioOnly ? 'on' : ''} href="/novels">全部</a>
+      <a class={audioOnly ? 'on' : ''} href="/novels?audio=1">🎧 仅有声</a>
+    </div>
+  </div>
+
+  {list.length === 0 ? (
+    <p class="muted">{audioOnly ? '暂无有声小说。' : '暂无作品。'}</p>
+  ) : (
+    <div class="grid">
+      {list.map((w) => <WorkCard work={w} />)}
+    </div>
+  )}
+
+  <style>
+    .head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .filters a { margin-left: 0.5rem; text-decoration: none; font-size: 0.85rem; padding: 0.2rem 0.6rem; border-radius: 999px; border: 1px solid var(--line); color: inherit; }
+    .filters a.on { background: #8883; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+    .muted { color: var(--muted); }
+  </style>
+</Layout>

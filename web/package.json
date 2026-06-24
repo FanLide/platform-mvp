@@ -1,0 +1,17 @@
+{
+  "name": "platform-mvp-web",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "内容平台前端（Astro + TS）—— 与现有 Express 并存，逐步接管页面",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "start": "node ./dist/server/entry.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.0.0",
+    "astro": "^7.0.2"
+  }
+}

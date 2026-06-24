@@ -1,0 +1,187 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import {
+  findChapter, findWork, chaptersOf, canAccess, getProgress, renderMarkdown, getUser,
+} from '../../lib/data';
+
+const { id } = Astro.params;
+const user = getUser(Astro.cookies.get('session')?.value);
+const chapter = id ? findChapter(id) : null;
+
+if (!chapter) {
+  return new Response('章节不存在', { status: 404 });
+}
+
+const work = findWork(chapter.workId);
+if (!work) {
+  return new Response('作品不存在', { status: 404 });
+}
+
+const list = chaptersOf(work.id);
+const idx = list.findIndex((c) => c.id === chapter.id);
+const prev = list[idx - 1] || null;
+const next = list[idx + 1] || null;
+
+const access = canAccess(chapter, user);
+const progress = user ? getProgress(user.id, chapter.id) : { text: 0, audio: 0, video: 0 };
+
+const hasText = !!chapter.variants.text;
+const hasAudio = !!chapter.variants.audioUrl;
+const hasVideo = !!chapter.variants.videoUrl;
+const textHtml = access.allowed ? renderMarkdown(chapter.variants.text) : '';
+
+// 默认标签：有文字优先文字，否则音频，否则视频
+const defaultTab = hasText ? 'text' : hasAudio ? 'audio' : hasVideo ? 'video' : 'text';
+const noindex = chapter.access !== 'FREE';
+---
+
+<Layout
+  title={`${chapter.title} · ${work.title}`}
+  description={`${work.title} — ${chapter.title}`}
+  user={user}
+  noindex={noindex}
+  canonical={new URL(`/chapter/${chapter.id}`, Astro.url).href}
+>
+  <article
+    class="reader"
+    data-chapter-id={chapter.id}
+    data-logged-in={user ? '1' : '0'}
+    data-pos-text={String(progress.text)}
+    data-pos-audio={String(progress.audio)}
+    data-pos-video={String(progress.video)}
+  >
+    <nav class="crumbs">
+      <a href={`/work/${work.slug}`}>← {work.title}</a>
+    </nav>
+    <h1>{chapter.title}</h1>
+
+    {access.allowed ? (
+      <>
+        <div class="tabs" role="tablist">
+          {hasText && <button class="tab" data-tab="text">文字</button>}
+          {hasAudio && <button class="tab" data-tab="audio">🎧 有声</button>}
+          {hasVideo && <button class="tab" data-tab="video">🎬 视频</button>}
+        </div>
+
+        {hasText && (
+          <section class="panel" data-panel="text" set:html={textHtml}></section>
+        )}
+        {hasAudio && (
+          <section class="panel" data-panel="audio" hidden>
+            <audio controls preload="metadata" src={chapter.variants.audioUrl}></audio>
+          </section>
+        )}
+        {hasVideo && (
+          <section class="panel" data-panel="video" hidden>
+            <video controls preload="metadata" playsinline src={chapter.variants.videoUrl}></video>
+          </section>
+        )}
+        {!hasText && !hasAudio && !hasVideo && <p class="muted">本章暂无内容。</p>}
+      </>
+    ) : (
+      <div class="gate">
+        {access.reason === 'login' ? (
+          <>
+            <p>本章节需要登录后阅读。</p>
+            <a class="btn" href={`/login?next=/chapter/${chapter.id}`}>去登录</a>
+          </>
+        ) : (
+          <>
+            <p>本章节为会员专属内容。</p>
+            <a class="btn" href="/payment">了解会员</a>
+          </>
+        )}
+      </div>
+    )}
+
+    <nav class="pager">
+      {prev ? <a href={`/chapter/${prev.id}`}>← 上一章</a> : <span></span>}
+      {next ? <a href={`/chapter/${next.id}`}>下一章 →</a> : <span></span>}
+    </nav>
+  </article>
+
+  <script
+    define:vars={{ defaultTab }}
+    is:inline
+  >
+    (function () {
+      const root = document.querySelector('.reader');
+      if (!root) return;
+      const chapterId = root.dataset.chapterId;
+      const loggedIn = root.dataset.loggedIn === '1';
+
+      // ---- 标签切换 ----
+      const tabs = Array.from(root.querySelectorAll('.tab'));
+      const panels = Array.from(root.querySelectorAll('.panel'));
+      function show(name) {
+        panels.forEach((p) => { p.hidden = p.dataset.panel !== name; });
+        tabs.forEach((t) => t.classList.toggle('on', t.dataset.tab === name));
+      }
+      tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.tab)));
+      if (tabs.length) show(defaultTab);
+
+      if (!loggedIn) return; // 未登录不记录进度
+
+      // ---- 进度记忆（best-effort，跨同源 POST 到 Express /api/progress）----
+      function csrf() {
+        const m = document.cookie.match(/(?:^|;\s*)csrf=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : '';
+      }
+      let pending = false;
+      function save(variant, position) {
+        if (pending) return;
+        pending = true;
+        fetch('/api/progress', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+          body: JSON.stringify({ chapterId, variant, position: Math.floor(position) }),
+        }).catch(() => {}).finally(() => { setTimeout(() => { pending = false; }, 1500); });
+      }
+
+      // 媒体续播：恢复位置 + 定时保存
+      ['audio', 'video'].forEach((kind) => {
+        const el = root.querySelector(`[data-panel="${kind}"] ${kind}`);
+        if (!el) return;
+        const start = Number(root.dataset['pos' + kind.charAt(0).toUpperCase() + kind.slice(1)] || 0);
+        el.addEventListener('loadedmetadata', () => {
+          if (start > 0 && start < el.duration) el.currentTime = start;
+        });
+        let last = 0;
+        el.addEventListener('timeupdate', () => {
+          const now = Date.now();
+          if (now - last > 5000) { last = now; save(kind, el.currentTime); }
+        });
+        el.addEventListener('pause', () => save(kind, el.currentTime));
+      });
+
+      // 文字滚动进度
+      const textPanel = root.querySelector('[data-panel="text"]');
+      if (textPanel) {
+        const startText = Number(root.dataset.posText || 0);
+        if (startText > 0) window.scrollTo(0, startText);
+        let last = 0;
+        window.addEventListener('scroll', () => {
+          const now = Date.now();
+          if (now - last > 5000) { last = now; save('text', window.scrollY); }
+        }, { passive: true });
+      }
+    })();
+  </script>
+
+  <style>
+    .crumbs { margin-bottom: 0.5rem; }
+    .crumbs a { text-decoration: none; color: var(--muted); }
+    .tabs { display: flex; gap: 0.5rem; margin: 0.75rem 0 1rem; }
+    .tab { padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: inherit; cursor: pointer; font: inherit; }
+    .tab.on { background: #8883; }
+    .panel :global(p) { margin: 0 0 1rem; }
+    .panel :global(blockquote) { margin: 0 0 1rem; padding-left: 1rem; border-left: 3px solid var(--line); color: var(--muted); }
+    audio, video { width: 100%; }
+    video { max-height: 70vh; background: #000; border-radius: 8px; }
+    .gate { padding: 2rem; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+    .btn { display: inline-block; margin-top: 0.5rem; padding: 0.45rem 0.9rem; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+    .pager { display: flex; justify-content: space-between; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+    .pager a { text-decoration: none; }
+    .muted { color: var(--muted); }
+  </style>
+</Layout>

@@ -9,13 +9,15 @@
     "dev": "node server.js",
     "test": "node --test tests/mvp.test.js",
     "backup": "node scripts/backup-data.js",
-    "migrate:postgres": "node scripts/migrate-json-to-postgres.js"
+    "migrate:postgres": "node scripts/migrate-json-to-postgres.js",
+    "migrate:categories": "node scripts/migrate-categories.js"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1075.0",
+    "@aws-sdk/s3-request-presigner": "^3.1075.0",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.6",
     "easymde": "^2.21.0",
