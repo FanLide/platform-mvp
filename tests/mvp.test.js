@@ -62,7 +62,7 @@ describe('访问控制', () => {
   it('FREE 章节 — 未登录可见正文', async () => {
     const res = await request(app).get('/chapter/c_prologue');
     assert.equal(res.status, 200);
-    assert.ok(res.text.includes('reader-text'), '应渲染 #reader-text 容器');
+    assert.ok(res.text.includes('id="reader-text"'), '应渲染 #reader-text 容器');
     assert.ok(!res.text.includes('paywall'),    '不应出现付费墙');
   });
 
@@ -70,7 +70,7 @@ describe('访问控制', () => {
     const res = await request(app).get('/chapter/c_ch1');
     assert.equal(res.status, 200);
     assert.ok(res.text.includes('paywall'),        '应出现付费墙');
-    assert.ok(!res.text.includes('reader-text'),   '不应渲染正文');
+    assert.ok(!res.text.includes('id="reader-text"'),   '不应渲染正文');
   });
 
   it('PAID 章节 — 未登录显示会员提示', async () => {
@@ -83,7 +83,7 @@ describe('访问控制', () => {
     const { agent } = await freshAgent();
     const res = await agent.get('/chapter/c_ch1');
     assert.equal(res.status, 200);
-    assert.ok(res.text.includes('reader-text'), '登录后应渲染正文');
+    assert.ok(res.text.includes('id="reader-text"'), '登录后应渲染正文');
     assert.ok(!res.text.includes('paywall'),    '不应出现付费墙');
   });
 });

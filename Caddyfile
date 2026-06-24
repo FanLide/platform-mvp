@@ -21,8 +21,8 @@
 		reverse_proxy /work/*/review localhost:3000
 		reverse_proxy /library/* localhost:3000
 
-		# —— Astro 负责的页面路由 ——
-		@astro path / /novels /novels/* /videos /videos/* /work /work/* /chapter /chapter/* /library /history /_astro/* /favicon.ico
+		# —— Astro 负责的页面路由（含登录页 GET /login；登录提交走 /api/auth/login）——
+		@astro path / /novels /novels/* /videos /videos/* /work /work/* /chapter /chapter/* /library /history /login /_astro/* /favicon.ico
 		reverse_proxy @astro localhost:4321
 
 		# —— 其余全部交给 Express ——

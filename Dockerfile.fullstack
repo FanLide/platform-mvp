@@ -20,7 +20,7 @@ RUN npm run build
 
 # ===== Stage 2: 运行时 =====
 FROM node:20-alpine
-RUN apk add --no-cache caddy
+RUN apk add --no-cache caddy supervisor
 WORKDIR /app
 
 # Express 生产依赖
@@ -42,4 +42,6 @@ ENV NODE_ENV=production \
     REPO_ROOT=/app
 
 EXPOSE 8080
-CMD ["sh", "scripts/start-fullstack.sh"]
+# 用 supervisord 守护三进程（自动重启）。
+# 轻量替代：CMD ["sh", "scripts/start-fullstack.sh"]（无自动重启）。
+CMD ["supervisord", "-c", "/app/supervisord.conf"]

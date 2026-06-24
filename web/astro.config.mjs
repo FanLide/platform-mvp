@@ -12,9 +12,10 @@ import node from '@astrojs/node';
 const EXPRESS = 'http://localhost:3000';
 const p = { target: EXPRESS, changeOrigin: true };
 // 前缀匹配：这些 Express 路由整体转发到 3000
+// 注意：/login 由 Astro 渲染（GET），登录提交走 /api/auth/login（属 /api，仍代理到 Express）。
 const expressPaths = [
   '/api', '/uploads', '/static', '/vendor',
-  '/login', '/logout', '/register',
+  '/logout', '/register',
   '/verify-email', '/email-verification', '/forgot-password', '/reset-password',
   '/profile', '/creator', '/payment',
   '/author', '/admin',

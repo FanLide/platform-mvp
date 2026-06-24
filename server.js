@@ -627,6 +627,25 @@ app.post('/login', csrf.protect, (req, res) => {
   res.redirect(nextUrl);
 });
 
+// Astro 登录页（GET /login 由 Astro 渲染）提交到此：重定向式，便于 Astro 用 query 显示错误。
+app.post('/api/auth/login', csrf.protect, (req, res) => {
+  const { email, password } = req.body;
+  const rawNext = req.body.next || '/';
+  const nextUrl = (rawNext.startsWith('/') && !rawNext.startsWith('//')) ? rawNext : '/';
+  const back = (code) => '/login?next=' + encodeURIComponent(nextUrl) + '&error=' + code;
+  const ip = req.ip || '';
+  if (_isRateLimited(ip, email)) return res.redirect(back('rate'));
+  const u = db.read().users.find((x) => x.email === email);
+  if (!u || !auth.verifyPassword(password, u.passHash)) {
+    _recordFail(ip, email);
+    return res.redirect(back('cred'));
+  }
+  _clearRate(ip, email);
+  csrf.refresh(res);
+  auth.setSession(res, u);
+  res.redirect(nextUrl);
+});
+
 app.post('/logout', csrf.protect, (req, res) => { csrf.refresh(res); auth.clearSession(res); res.redirect('/'); });
 
 app.get('/forgot-password', (req, res) => {
