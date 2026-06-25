@@ -83,6 +83,46 @@ function _getCsrf() {
   });
 })();
 
+// 移动端导航抽屉
+(function () {
+  var open = document.querySelector('[data-drawer-open]');
+  var closeButtons = document.querySelectorAll('[data-drawer-close]');
+  if (!open) return;
+  function setOpen(on) {
+    document.body.classList.toggle('drawer-open', on);
+  }
+  open.addEventListener('click', function () { setOpen(true); });
+  closeButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () { setOpen(false); });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') setOpen(false);
+  });
+})();
+
+// Hero 后台文案语言切换：同一时间只编辑一个语种
+(function () {
+  document.querySelectorAll('[data-hero-lang-tabs]').forEach(function (tabs) {
+    var root = tabs.parentElement;
+    if (!root) return;
+    function activate(lang) {
+      root.querySelectorAll('[data-hero-lang-tab]').forEach(function (btn) {
+        btn.classList.toggle('active', btn.getAttribute('data-hero-lang-tab') === lang);
+      });
+      root.querySelectorAll('[data-hero-lang-panel]').forEach(function (panel) {
+        panel.classList.toggle('active', panel.getAttribute('data-hero-lang-panel') === lang);
+      });
+    }
+    tabs.querySelectorAll('[data-hero-lang-tab]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        activate(btn.getAttribute('data-hero-lang-tab'));
+      });
+    });
+    var initial = tabs.querySelector('[data-hero-lang-tab].active') || tabs.querySelector('[data-hero-lang-tab]');
+    if (initial) activate(initial.getAttribute('data-hero-lang-tab'));
+  });
+})();
+
 // 后台 Markdown 编辑增强：常用格式按钮 + 本地预览
 (function () {
   if (window.EasyMDE) {

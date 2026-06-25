@@ -38,28 +38,58 @@
 <header class="nav">
   <div class="nav-in" style="min-height:58px">
     <a class="logo" href="/" style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal">物語ライブラリ</a>
+    <nav class="nav-primary">
+      <a class="link" href="/"><%= t('nav_works') %></a>
+      <a class="link" href="/audiobooks"><%= t('nav_audiobooks') %></a>
+      <a class="link" href="/shorts"><%= t('nav_shorts') %></a>
+      <% if (currentUser) { %>
+        <a class="link" href="/library"><%= t('nav_library') %></a>
+        <a class="link" href="/history"><%= t('nav_history') %></a>
+      <% } %>
+    </nav>
+    <span class="spacer"></span>
+    <div class="nav-auth">
+      <% if (currentUser) { %>
+        <a class="link user-link" href="/profile"><%= t('nav_hello') %><%= currentUser.name %></a>
+        <form method="post" action="/logout" style="display:inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm ghost"><%= t('nav_logout') %></button></form>
+      <% } else { %>
+        <a class="link" href="/login"><%= t('nav_login') %></a>
+        <a class="btn sm primary" href="/register"><%= t('nav_register') %></a>
+      <% } %>
+    </div>
+    <nav class="nav-admin-links">
+    <% if (currentUser) { %>
+      <% if (currentUser.role === 'admin') { %><a class="link" href="/admin"><%= t('nav_admin') %></a><% } %>
+      <% if (currentUser.role === 'admin' || currentUser.authorStatus === 'approved') { %><a class="link" href="/author"><%= t('nav_author_studio') %></a><% } %>
+    <% } %>
+    </nav>
+    <div class="lang-switch">
+      <a href="/setlang/zh" class="btn sm ghost" style="<%= lang==='zh'?'font-weight:700':'opacity:0.6' %>">中</a>
+      <a href="/setlang/ja" class="btn sm ghost" style="<%= lang==='ja'?'font-weight:700':'opacity:0.6' %>">日</a>
+      <a href="/setlang/en" class="btn sm ghost" style="<%= lang==='en'?'font-weight:700':'opacity:0.6' %>">EN</a>
+    </div>
+    <button class="nav-menu-btn" type="button" data-drawer-open aria-label="打开菜单">☰</button>
+  </div>
+  <div class="nav-drawer-backdrop" data-drawer-close></div>
+  <aside class="nav-drawer" aria-hidden="true">
+    <div class="nav-drawer-head">
+      <span>菜单</span>
+      <button class="btn sm ghost" type="button" data-drawer-close>关闭</button>
+    </div>
     <a class="link" href="/"><%= t('nav_works') %></a>
     <a class="link" href="/audiobooks"><%= t('nav_audiobooks') %></a>
     <a class="link" href="/shorts"><%= t('nav_shorts') %></a>
     <% if (currentUser) { %>
       <a class="link" href="/library"><%= t('nav_library') %></a>
       <a class="link" href="/history"><%= t('nav_history') %></a>
-    <% } %>
-    <span class="spacer"></span>
-    <% if (currentUser) { %>
       <% if (currentUser.role === 'admin') { %><a class="link" href="/admin"><%= t('nav_admin') %></a><% } %>
       <% if (currentUser.role === 'admin' || currentUser.authorStatus === 'approved') { %><a class="link" href="/author"><%= t('nav_author_studio') %></a><% } %>
-      <a class="link user-link" href="/profile"><%= t('nav_hello') %><%= currentUser.name %></a>
-      <form method="post" action="/logout" style="display:inline"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm ghost"><%= t('nav_logout') %></button></form>
-    <% } else { %>
-      <a class="link" href="/login"><%= t('nav_login') %></a>
-      <a class="btn sm primary" href="/register"><%= t('nav_register') %></a>
     <% } %>
-    <div class="lang-switch">
+    <div class="drawer-lang">
       <a href="/setlang/zh" class="btn sm ghost" style="<%= lang==='zh'?'font-weight:700':'opacity:0.6' %>">中</a>
       <a href="/setlang/ja" class="btn sm ghost" style="<%= lang==='ja'?'font-weight:700':'opacity:0.6' %>">日</a>
       <a href="/setlang/en" class="btn sm ghost" style="<%= lang==='en'?'font-weight:700':'opacity:0.6' %>">EN</a>
     </div>
-  </div>
+  </aside>
 </header>
 <main class="container">

@@ -254,11 +254,65 @@ header.nav {
   font-size: 22px;
   color: var(--gold);
 }
+.nav-primary,
+.nav-admin-links,
+.nav-auth {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.nav-auth { gap: 10px; }
 .nav a.link { color: var(--muted); font-size: 14px; }
 .nav a.link:hover { color: var(--text); text-decoration: none; }
 .nav .user-link { font-size: 13px; }
 .lang-switch { display: flex; gap: 4px; margin-left: 8px; }
 .spacer { flex: 1; }
+.nav-menu-btn {
+  display: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--text);
+  font-size: 20px;
+}
+.nav-drawer-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  z-index: 80;
+}
+.nav-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(320px, 86vw);
+  transform: translateX(100%);
+  transition: transform 0.18s ease;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  z-index: 90;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: -16px 0 32px rgba(0,0,0,0.35);
+}
+.nav-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--text);
+  font-weight: 700;
+}
+.drawer-lang { display: flex; gap: 6px; margin-top: 12px; }
+body.drawer-open { overflow: hidden; }
+body.drawer-open .nav-drawer { transform: translateX(0); }
+body.drawer-open .nav-drawer-backdrop { display: block; }
 
 /* ─── Progress Bar ──────────────────────────────────────────────── */
 .reading-progress {
@@ -675,6 +729,28 @@ pre { max-width: 100%; overflow: auto; }
   gap: 16px;
   align-items: start;
 }
+.hero-lang-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.hero-lang-tab {
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.hero-lang-tab.active {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(200,146,42,0.1);
+}
+[data-hero-lang-panel] { display: none; }
+[data-hero-lang-panel].active { display: block; }
 
 /* ─── Safe Area Insets ───────────────────────────────────────────── */
 @supports (padding: max(0px)) {
@@ -695,19 +771,44 @@ pre { max-width: 100%; overflow: auto; }
   .container { padding: 0 14px; }
   .nav-in {
     gap: 12px;
-    overflow-x: auto;
     white-space: nowrap;
     padding-top: 8px;
     padding-bottom: 8px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
   }
-  .nav-in::-webkit-scrollbar,
   .reader-tabs::-webkit-scrollbar { display: none; }
+  .nav-primary,
+  .nav-admin-links,
+  .lang-switch { display: none; }
+  .nav-auth { margin-left: auto; gap: 8px; }
+  .nav-auth .user-link {
+    max-width: 92px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .nav-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
   .logo { flex: 0 0 auto; font-size: 18px; }
   .nav a.link { flex: 0 0 auto; font-size: 13px; }
   .spacer { flex: 0 0 8px; min-width: 8px; }
-  .lang-switch { flex: 0 0 auto; margin-left: 0; }
+  .hero-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    width: min(100%, 420px);
+  }
+  .hero-actions .btn {
+    display: block;
+    width: 100%;
+    text-align: center;
+  }
+  .hero-align-center .hero-actions { margin: 0 auto; }
+  .hero-align-right .hero-actions { margin-left: auto; }
+  .hero-align-center .hero-actions .btn { margin: 0 auto; }
+  .hero-align-right .hero-actions .btn { margin-left: auto; }
   h1 { font-size: 22px; line-height: 1.35; margin: 20px 0 6px; }
   h2 { font-size: 17px; line-height: 1.4; }
   .panel { padding: 14px; border-radius: 10px; }
@@ -737,6 +838,7 @@ pre { max-width: 100%; overflow: auto; }
   }
   .EasyMDEContainer .CodeMirror { min-height: 320px; font-size: 14px; }
   .hero-upload-grid { grid-template-columns: 1fr; }
+  .hero-lang-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   table { display: block; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
   th, td { padding: 8px 10px; }
   footer.foot { margin-top: 36px; }

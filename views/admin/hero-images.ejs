@@ -72,20 +72,10 @@
       <div>
         <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px">图片文件</label>
         <input type="file" name="heroImage" accept="image/*" required style="width:100%">
-        <label style="font-size:13px;color:var(--muted);display:block;margin:14px 0 6px">内部备注（可选，用户不可见）</label>
-        <input type="text" name="note" placeholder="例：秋夜书灯 / Campaign A" maxlength="200">
       </div>
       <div>
-        <div style="display:grid;grid-template-columns:1fr;gap:10px">
-          <% [{k:'zh',n:'中文'},{k:'ja',n:'日本語'},{k:'en',n:'English'}].forEach(function(l){ %>
-            <div>
-              <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px"><%= l.n %> 标题</label>
-              <input type="text" name="title_<%= l.k %>" maxlength="120" placeholder="<%= l.n %> Hero 标题">
-              <label style="font-size:13px;color:var(--muted);display:block;margin:8px 0 6px"><%= l.n %> 文字</label>
-              <textarea name="subtitle_<%= l.k %>" rows="2" maxlength="300" placeholder="<%= l.n %> Hero 说明文字"></textarea>
-            </div>
-          <% }) %>
-        </div>
+        <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px">内部备注（可选，用户不可见）</label>
+        <input type="text" name="note" placeholder="例：秋夜书灯 / Campaign A" maxlength="200">
       </div>
     </div>
     <button class="btn primary sm" style="margin-top:14px">上传</button>
@@ -112,11 +102,18 @@
         <div style="padding:12px 14px">
           <form method="post" action="/admin/hero-images/<%= img.id %>/edit" style="margin-bottom:12px">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="hero-lang-tabs" data-hero-lang-tabs>
+              <% [{k:'zh',n:'中文'},{k:'ja',n:'日本語'},{k:'en',n:'English'}].forEach(function(l, i){ %>
+                <button type="button" class="hero-lang-tab <%= i === 0 ? 'active' : '' %>" data-hero-lang-tab="<%= l.k %>"><%= l.n %></button>
+              <% }) %>
+            </div>
             <% [{k:'zh',n:'中文'},{k:'ja',n:'日本語'},{k:'en',n:'English'}].forEach(function(l){ %>
-              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px"><%= l.n %> 标题</label>
-              <input type="text" name="title_<%= l.k %>" value="<%= (img.titleTexts && img.titleTexts[l.k]) || '' %>" maxlength="120" style="margin-bottom:8px">
-              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px"><%= l.n %> 文字</label>
-              <textarea name="subtitle_<%= l.k %>" rows="2" maxlength="300" style="margin-bottom:8px"><%= (img.subtitleTexts && img.subtitleTexts[l.k]) || '' %></textarea>
+              <div data-hero-lang-panel="<%= l.k %>">
+                <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px"><%= l.n %> 标题</label>
+                <input type="text" name="title_<%= l.k %>" value="<%= (img.titleTexts && img.titleTexts[l.k]) || '' %>" maxlength="120" style="margin-bottom:8px">
+                <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px"><%= l.n %> 文字</label>
+                <textarea name="subtitle_<%= l.k %>" rows="2" maxlength="300" style="margin-bottom:8px"><%= (img.subtitleTexts && img.subtitleTexts[l.k]) || '' %></textarea>
+              </div>
             <% }) %>
             <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px">内部备注（可选，用户不可见）</label>
             <input type="text" name="note" value="<%= img.note || '' %>" maxlength="200" style="margin-bottom:10px">
