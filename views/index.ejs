@@ -11,14 +11,16 @@ var _coverGrads = [
 function _coverGrad(s){ var h=0; for(var i=0;i<(s||'').length;i++) h=(h*31+s.charCodeAt(i))>>>0; return _coverGrads[h%_coverGrads.length]; }
 %>
 
-<div class="hero-band" style="position:relative;padding:80px 0 64px;border-bottom:1px solid var(--line);margin-bottom:40px;background-image:radial-gradient(120% 140% at 80% 0%,rgba(155,58,94,0.18),transparent 55%),radial-gradient(100% 120% at 10% 30%,rgba(200,146,42,0.14),transparent 50%),repeating-linear-gradient(0deg,transparent,transparent 31px,rgba(53,45,36,0.5) 32px);">
-  <div class="hero-eyebrow" style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold);margin-bottom:14px;">本周精选</div>
-  <h1 style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:42px;line-height:1.1;max-width:620px;margin-bottom:16px;"><%= t('index_title') %></h1>
-  <p class="muted" style="font-size:16px;line-height:1.75;max-width:520px;margin-bottom:28px;"><%= t('index_subtitle') %></p>
-  <div class="row" style="margin:0">
-    <a class="btn primary btn-lg" href="/audiobooks" style="padding:13px 28px;font-size:16px;"><%= t('section_audiobooks') %></a>
-    <a class="btn" href="/shorts"><%= t('section_shorts') %></a>
-    <% if (currentUser) { %><a class="btn ghost" href="/creator/apply"><%= t('creator_apply') %></a><% } %>
+<div class="hero-band" style="position:relative;width:100vw;margin-left:calc(50% - 50vw);min-height:100vh;display:flex;align-items:center;border-bottom:1px solid var(--line);margin-bottom:40px;background-image:radial-gradient(120% 140% at 80% 0%,rgba(155,58,94,0.22),transparent 55%),radial-gradient(100% 120% at 10% 30%,rgba(200,146,42,0.16),transparent 50%),repeating-linear-gradient(0deg,transparent,transparent 31px,rgba(53,45,36,0.5) 32px);">
+  <div style="padding:80px 32px 64px;max-width:780px">
+    <div class="hero-eyebrow" style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold);margin-bottom:14px;">本周精选</div>
+    <h1 style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:clamp(36px,5vw,64px);line-height:1.1;max-width:620px;margin-bottom:20px;"><%= t('index_title') %></h1>
+    <p class="muted" style="font-size:18px;line-height:1.75;max-width:520px;margin-bottom:36px;"><%= t('index_subtitle') %></p>
+    <div class="row" style="margin:0">
+      <a class="btn primary btn-lg" href="/audiobooks" style="padding:14px 32px;font-size:16px;"><%= t('section_audiobooks') %></a>
+      <a class="btn" href="/shorts"><%= t('section_shorts') %></a>
+      <% if (currentUser) { %><a class="btn ghost" href="/creator/apply"><%= t('creator_apply') %></a><% } %>
+    </div>
   </div>
 </div>
 

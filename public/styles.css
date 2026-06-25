@@ -63,6 +63,7 @@ header.nav {
   gap: 18px;
   min-height: 58px;
   height: auto;
+  padding: 0 32px;
 }
 .logo {
   font-family: Georgia, "Hiragino Mincho ProN", "Noto Serif CJK SC", serif;
