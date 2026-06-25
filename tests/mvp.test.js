@@ -80,7 +80,13 @@ describe('访问控制', () => {
   });
 
   it('LOGIN 章节 — 登录后可见正文', async () => {
-    const { agent } = await freshAgent();
+    const { agent, email } = await freshAgent();
+    const db = require('../lib/db');
+    const data = db.read();
+    const user = data.users.find((u) => u.email === email);
+    user.emailVerified = true;
+    user.emailVerifiedAt = Date.now();
+    db.write(data);
     const res = await agent.get('/chapter/c_ch1');
     assert.equal(res.status, 200);
     assert.ok(res.text.includes('id="reader-text"'), '登录后应渲染正文');
@@ -147,6 +153,12 @@ describe('书架', () => {
 
   before(async () => {
     const s = await freshAgent();
+    const db = require('../lib/db');
+    const data = db.read();
+    const user = data.users.find((u) => u.email === s.email);
+    user.emailVerified = true;
+    user.emailVerifiedAt = Date.now();
+    db.write(data);
     agent = s.agent;
     csrf  = s.csrf;
   });
@@ -257,6 +269,32 @@ describe('找回密码', () => {
     data = require('../lib/db').read();
     const updated = data.users.find((u) => u.email === email);
     assert.equal(updated.emailVerified, true);
+  });
+
+  it('未验证用户在受限内容页可重新发送验证邮件', async () => {
+    const s = await freshAgent();
+
+    const paywall = await s.agent.get('/chapter/c_ch1');
+    assert.equal(paywall.status, 200);
+    assert.ok(paywall.text.includes('action="/email-verification/resend"'), '受限内容页应提交到重发接口');
+    assert.ok(paywall.text.includes('name="redirect" value="verify-email-sent"'), '应重定向回验证提示页');
+
+    let data = require('../lib/db').read();
+    const user = data.users.find((u) => u.email === s.email);
+    const beforeActive = data.emailVerificationTokens.filter((x) => x.userId === user.id && !x.usedAt).length;
+    const beforeMailCount = data.mailLogs.filter((m) => m.to === s.email).length;
+
+    const res = await s.agent.post('/email-verification/resend').type('form')
+      .send({ _csrf: s.csrf, next: '/chapter/c_ch1', redirect: 'verify-email-sent' });
+    assert.equal(res.status, 302);
+    assert.ok(res.headers.location.startsWith('/verify-email-sent?resent=1'), '重发后应回到验证提示页');
+
+    data = require('../lib/db').read();
+    const activeTokens = data.emailVerificationTokens.filter((x) => x.userId === user.id && !x.usedAt);
+    assert.equal(activeTokens.length, 1, '重发后应只有一个有效验证 token');
+    assert.equal(beforeActive, 1, '注册后应有一个有效验证 token');
+    assert.equal(data.mailLogs.filter((m) => m.to === s.email).length, beforeMailCount + 1, '重发应新增一条邮件日志');
+    assert.ok(data.mailLogs.some((m) => m.to === s.email && m.body.includes(activeTokens[0].token)), '新邮件应包含新的验证 token');
   });
 
   it('申请重置后可用通知日志中的 token 修改密码', async () => {

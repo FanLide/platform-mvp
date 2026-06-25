@@ -12,7 +12,12 @@
     <% } else if (access.reason === 'verify') { %>
       <h2 style="border:none">✉ 请先验证邮箱</h2>
       <p class="muted">验证邮箱后即可观看此视频。</p>
-      <a class="btn primary" href="/verify-email-sent?next=/short/<%= ch.id %>">重新发送验证邮件</a>
+      <form method="post" action="/email-verification/resend" style="margin:0">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <input type="hidden" name="next" value="/short/<%= ch.id %>" />
+        <input type="hidden" name="redirect" value="verify-email-sent" />
+        <button class="btn primary">重新发送验证邮件</button>
+      </form>
     <% } else { %>
       <h2 style="border:none"><%= t('member_only_title') %></h2>
       <p class="muted"><%= t('member_coming_soon') %></p>

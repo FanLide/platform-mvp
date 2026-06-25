@@ -18,7 +18,12 @@
     <% } else if (access.reason === 'verify') { %>
       <h2 style="border:none;font-family:Georgia,serif">✉ 请先验证邮箱</h2>
       <p class="muted">验证邮箱后即可阅读此章节。</p>
-      <a class="btn primary" href="/verify-email-sent?next=/chapter/<%= ch.id %>" style="padding:13px 28px;font-size:16px">重新发送验证邮件</a>
+      <form method="post" action="/email-verification/resend" style="margin:0">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <input type="hidden" name="next" value="/chapter/<%= ch.id %>" />
+        <input type="hidden" name="redirect" value="verify-email-sent" />
+        <button class="btn primary" style="padding:13px 28px;font-size:16px">重新发送验证邮件</button>
+      </form>
     <% } else { %>
       <div style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--warn);margin-bottom:12px;">付费章节</div>
       <h2 style="border:none;font-family:Georgia,serif">🔒 <%= t('member_only_title') %></h2>

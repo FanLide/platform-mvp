@@ -250,6 +250,11 @@ function ensureInviteCode(d, user) {
   user.inviteCode = code;
   return code;
 }
+function safeLocalPath(raw, fallback = '/') {
+  const value = String(raw || '').trim();
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return fallback;
+  return value;
+}
 function createEmailVerification(d, user) {
   if (!d.emailVerificationTokens) d.emailVerificationTokens = [];
   d.emailVerificationTokens.forEach((t) => {
@@ -269,7 +274,7 @@ function createEmailVerification(d, user) {
 function sendEmailVerification(d, user) {
   const token = createEmailVerification(d, user);
   const verifyUrl = BASE_URL + '/verify-email/' + token;
-  notify.sendMail(d, db, {
+  return notify.sendMail(d, db, {
     to: user.email,
     subject: '请验证邮箱 / メールアドレス確認',
     body: `请在 24 小时内打开以下链接完成邮箱验证：\n${verifyUrl}\n\nこのリンクは24時間有効です。\n${verifyUrl}`,
@@ -537,7 +542,7 @@ app.get('/register', (req, res) => res.render('register', {
 }));
 app.post('/register', csrf.protect, (req, res) => {
   const { email, name, password } = req.body;
-  const nextUrl = req.body.next || '/';
+  const nextUrl = safeLocalPath(req.body.next || '/', '/');
   const d = db.read();
   const wantsAuthor = req.body.wantsAuthor === '1';
   const authorType = wantsAuthor ? normalizeAuthorType(req.body.authorType) : '';
@@ -584,7 +589,11 @@ app.post('/register', csrf.protect, (req, res) => {
 });
 
 app.get('/verify-email-sent', (req, res) => {
-  res.render('verify-email-sent', { next: req.query.next || '/', noindex: true });
+  res.render('verify-email-sent', {
+    next: safeLocalPath(req.query.next || '/', '/'),
+    resent: req.query.resent || '',
+    noindex: true
+  });
 });
 
 app.get('/verify-email/:token', (req, res) => {
@@ -606,9 +615,15 @@ app.get('/verify-email/:token', (req, res) => {
 app.post('/email-verification/resend', auth.requireLogin, csrf.protect, (req, res) => {
   const d = db.read();
   const user = d.users.find((u) => u.id === req.user.id);
+  let sent = false;
   if (user && !user.emailVerified) {
     sendEmailVerification(d, user);
     db.write(d);
+    sent = true;
+  }
+  const nextUrl = safeLocalPath(req.body.next || req.query.next || '/', '/');
+  if (req.body.redirect === 'verify-email-sent' || req.query.redirect === 'verify-email-sent') {
+    return res.redirect('/verify-email-sent?resent=' + (sent ? '1' : '0') + '&next=' + encodeURIComponent(nextUrl));
   }
   res.redirect('/profile?msg=email_verification_resent');
 });
@@ -616,7 +631,7 @@ app.post('/email-verification/resend', auth.requireLogin, csrf.protect, (req, re
 app.get('/login', (req, res) => res.render('login', { error: null, next: req.query.next || '/', noindex: true }));
 app.post('/login', csrf.protect, (req, res) => {
   const { email, password } = req.body;
-  const nextUrl = req.body.next || '/';
+  const nextUrl = safeLocalPath(req.body.next || '/', '/');
   const ip = req.ip || '';
   if (_isRateLimited(ip, email)) {
     return res.status(429).render('login', { error: res.locals.t('err_rate_limit'), next: nextUrl, noindex: true });
@@ -635,8 +650,7 @@ app.post('/login', csrf.protect, (req, res) => {
 // Astro 登录页（GET /login 由 Astro 渲染）提交到此：重定向式，便于 Astro 用 query 显示错误。
 app.post('/api/auth/login', csrf.protect, (req, res) => {
   const { email, password } = req.body;
-  const rawNext = req.body.next || '/';
-  const nextUrl = (rawNext.startsWith('/') && !rawNext.startsWith('//')) ? rawNext : '/';
+  const nextUrl = safeLocalPath(req.body.next || '/', '/');
   const back = (code) => '/login?next=' + encodeURIComponent(nextUrl) + '&error=' + code;
   const ip = req.ip || '';
   if (_isRateLimited(ip, email)) return res.redirect(back('rate'));
@@ -681,7 +695,7 @@ app.post('/forgot-password', csrf.protect, (req, res) => {
     });
   }
   db.write(d);
-  res.render('forgot-password', { msg: '如果邮箱存在，重置链接已记录到通知日志。', error: null, noindex: true });
+  res.render('forgot-password', { msg: '如果邮箱存在，重置链接已发送，请检查收件箱和垃圾邮件。', error: null, noindex: true });
 });
 app.get('/reset-password/:token', (req, res) => {
   const d = db.read();
