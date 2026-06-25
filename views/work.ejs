@@ -49,6 +49,7 @@ function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charC
       <span>
         <% if (c.variants.audioUrl) { %>🎧<% } %>
         <% if (c.variants.imageUrls && c.variants.imageUrls.length) { %>🖼<% } %>
+        <% (availableTextLangs(c) || []).forEach(function(l){ %><span class="pill"><%= contentLangLabels[l] || l %></span><% }) %>
         <span class="pill <%= c.access %>"><%= c.access==='FREE'?t('access_free'):(c.access==='LOGIN'?t('access_login_label'):t('access_paid_label')) %></span>
         <% if (!a.allowed) { %><span class="lock">🔒</span><% } %>
       </span>

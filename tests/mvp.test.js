@@ -66,6 +66,13 @@ describe('访问控制', () => {
     assert.ok(!res.text.includes('paywall'),    '不应出现付费墙');
   });
 
+  it('英语界面访问仅日语正文时显示语言回退提示', async () => {
+    const res = await request(app).get('/chapter/c_prologue').set('Cookie', 'lang=en');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('There is no English text yet'), '应提示当前没有英语正文');
+    assert.ok(res.text.includes('日本語'), '应显示可选日语正文语言');
+  });
+
   it('LOGIN 章节 — 未登录显示登录提示', async () => {
     const res = await request(app).get('/chapter/c_ch1');
     assert.equal(res.status, 200);
@@ -578,6 +585,7 @@ describe('用户端专区与创作者入口', () => {
     assert.ok(ch);
     assert.equal(ch.authorId, approvedUser.id);
     assert.equal(ch.variants.text, '作者正文');
+    assert.equal(ch.variants.texts.zh, '作者正文');
 
     res = await request(app).get('/audiobooks');
     assert.equal(res.status, 200);

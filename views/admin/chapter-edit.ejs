@@ -12,8 +12,7 @@
     <option value="LOGIN" <%= ch.access==='LOGIN'?'selected':'' %>>登录可见</option>
     <option value="PAID" <%= ch.access==='PAID'?'selected':'' %>>会员专属（付费占位）</option>
   </select>
-  <label>正文（支持 Markdown：# 标题、> 引用、**加粗** 等）</label>
-  <textarea name="text" class="markdown-editor"><%= ch.variants.text || '' %></textarea>
+  <%- include('../partials/multilingual-textareas', { texts: (ch.variants && ch.variants.texts) || { ja: ch.variants.text || '' } }) %>
   <label>章节配图（新增上传会追加到现有配图）</label>
   <% if (ch.variants.imageUrls && ch.variants.imageUrls.length) { %>
     <div class="muted" style="font-size:12px;margin-bottom:6px">

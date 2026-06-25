@@ -2,6 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import {
   findChapter, findWork, chaptersOf, canAccess, getProgress, renderMarkdown, getUser,
+  resolveChapterText, CONTENT_LANG_LABELS,
 } from '../../lib/data';
 
 const { id } = Astro.params;
@@ -24,11 +25,14 @@ const next = list[idx + 1] || null;
 
 const access = canAccess(chapter, user);
 const progress = user ? getProgress(user.id, chapter.id) : { text: 0, audio: 0, video: 0 };
+const cookieLang = Astro.cookies.get('lang')?.value;
+const uiLang = ['zh', 'ja', 'en'].includes(cookieLang || '') ? cookieLang! : 'zh';
+const contentLang = resolveChapterText(chapter, uiLang, Astro.url.searchParams.get('contentLang') || undefined);
 
-const hasText = !!chapter.variants.text;
+const hasText = !!contentLang.text;
 const hasAudio = !!chapter.variants.audioUrl;
 const hasVideo = !!chapter.variants.videoUrl;
-const textHtml = access.allowed ? renderMarkdown(chapter.variants.text) : '';
+const textHtml = access.allowed ? renderMarkdown(contentLang.text) : '';
 
 // 默认标签：有文字优先文字，否则音频，否则视频
 const defaultTab = hasText ? 'text' : hasAudio ? 'audio' : hasVideo ? 'video' : 'text';
@@ -62,6 +66,19 @@ const noindex = chapter.access !== 'FREE';
           {hasAudio && <button class="tab" data-tab="audio">🎧 有声</button>}
           {hasVideo && <button class="tab" data-tab="video">🎬 视频</button>}
         </div>
+
+        {contentLang.availableLangs.length > 0 && (
+          <div class="lang-note">
+            {contentLang.selectedLang !== uiLang && (
+              <p>当前没有 {CONTENT_LANG_LABELS[uiLang] || uiLang} 正文，正在显示 {CONTENT_LANG_LABELS[contentLang.selectedLang] || contentLang.selectedLang}。</p>
+            )}
+            <div class="lang-buttons">
+              {contentLang.availableLangs.map((l) => (
+                <a class={contentLang.selectedLang === l ? 'on' : ''} href={`/chapter/${chapter.id}?contentLang=${l}`}>{CONTENT_LANG_LABELS[l] || l}</a>
+              ))}
+            </div>
+          </div>
+        )}
 
         {hasText && (
           <section class="panel" data-panel="text" set:html={textHtml}></section>
@@ -172,6 +189,11 @@ const noindex = chapter.access !== 'FREE';
     .crumbs { margin-bottom: 0.5rem; }
     .crumbs a { text-decoration: none; color: var(--muted); }
     .tabs { display: flex; gap: 0.5rem; margin: 0.75rem 0 1rem; }
+    .lang-note { padding: 0.75rem; margin: 0.75rem 0 1rem; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
+    .lang-note p { margin: 0 0 0.5rem; }
+    .lang-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .lang-buttons a { padding: 0.25rem 0.7rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; }
+    .lang-buttons a.on { background: #8883; }
     .tab { padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: inherit; cursor: pointer; font: inherit; }
     .tab.on { background: #8883; }
     .panel :global(p) { margin: 0 0 1rem; }

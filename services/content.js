@@ -11,6 +11,9 @@
 
 const db = require('../lib/db');
 
+const CONTENT_LANGS = ['zh', 'ja', 'en'];
+const CONTENT_LANG_LABELS = { zh: '中文', ja: '日本語', en: 'English' };
+
 // ---------- 作品 / 章节基础查询 ----------
 
 function works() {
@@ -52,7 +55,7 @@ function getProgress(userId, chapterId) {
 // 注意：chapterHasAudioBook 的历史语义是「可作为有声书条目」= 有正文或音频，
 // 并非「含音频」。精确的「含音频」请用 work.hasAudio（normalize/迁移脚本写入）。
 function chapterHasAudioBook(c) {
-  return !!(c && c.variants && (c.variants.text || c.variants.audioUrl));
+  return !!(c && c.variants && (availableTextLangs(c).length || c.variants.audioUrl));
 }
 function chapterHasShortVideo(c) {
   return !!(c && c.variants && c.variants.videoUrl);
@@ -171,6 +174,42 @@ function audioNovels() {
   return novelWorks().filter((w) => w.hasAudio === true);
 }
 
+function textMapForChapter(c) {
+  const texts = { zh: '', ja: '', en: '' };
+  if (!c || !c.variants) return texts;
+  if (c.variants.texts && typeof c.variants.texts === 'object') {
+    CONTENT_LANGS.forEach((lang) => { texts[lang] = c.variants.texts[lang] || ''; });
+  }
+  if (!CONTENT_LANGS.some((lang) => texts[lang]) && c.variants.text) {
+    texts.ja = c.variants.text;
+  }
+  return texts;
+}
+
+function availableTextLangs(c) {
+  const texts = textMapForChapter(c);
+  return CONTENT_LANGS.filter((lang) => (texts[lang] || '').trim());
+}
+
+function resolveChapterText(c, preferredLang, requestedLang) {
+  const texts = textMapForChapter(c);
+  const available = availableTextLangs(c);
+  const requested = CONTENT_LANGS.includes(requestedLang) ? requestedLang : '';
+  const preferred = CONTENT_LANGS.includes(preferredLang) ? preferredLang : 'zh';
+  let selected = '';
+  if (requested && texts[requested]) selected = requested;
+  else if (texts[preferred]) selected = preferred;
+  else selected = available[0] || '';
+  return {
+    text: selected ? texts[selected] : '',
+    selectedLang: selected,
+    requestedLang: requested,
+    preferredLang: preferred,
+    availableLangs: available,
+    fallback: !!selected && selected !== preferred && !requested,
+  };
+}
+
 module.exports = {
   works,
   publicWorks,
@@ -193,4 +232,9 @@ module.exports = {
   novelWorks,
   videoWorks,
   audioNovels,
+  CONTENT_LANGS,
+  CONTENT_LANG_LABELS,
+  textMapForChapter,
+  availableTextLangs,
+  resolveChapterText,
 };

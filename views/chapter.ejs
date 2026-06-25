@@ -38,6 +38,20 @@
   <% } %>
 
   <div class="reader-shell">
+    <% if (contentLang && contentLang.availableLangs && contentLang.availableLangs.length) { %>
+      <div class="panel muted" style="max-width:720px;margin:10px auto 16px;padding:12px">
+        <% if (contentLang.selectedLang && contentLang.selectedLang !== lang) { %>
+          <p style="margin:0 0 8px"><%= t('content_lang_notice', { preferred: contentLangLabels[lang] || lang, selected: contentLangLabels[contentLang.selectedLang] || contentLang.selectedLang }) %></p>
+        <% } else { %>
+          <p style="margin:0 0 8px"><%= t('content_lang_choose') %></p>
+        <% } %>
+        <div class="row">
+          <% contentLang.availableLangs.forEach(function(l){ %>
+            <a class="btn sm <%= contentLang.selectedLang === l ? 'primary' : 'ghost' %>" href="/chapter/<%= ch.id %>?contentLang=<%= l %>"><%= contentLangLabels[l] || l %></a>
+          <% }) %>
+        </div>
+      </div>
+    <% } %>
     <div class="reader-tabs">
       <% if (textHtml) { %><button class="reader-tab active" type="button" data-reader-tab="text"><%= t('reader_tab_text') %></button><% } %>
       <% if (ch.variants.audioUrl) { %><button class="reader-tab <%= textHtml ? '' : 'active' %>" type="button" data-reader-tab="audio"><%= t('reader_tab_audio') %></button><% } %>

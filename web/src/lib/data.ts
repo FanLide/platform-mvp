@@ -74,6 +74,13 @@ interface ContentService {
   ratingSummary(workId: string): RatingSummary;
   getResumeChapter(workId: string, userId: string): Chapter | null;
   canAccess(chapter: Pick<Chapter, 'access'>, user: CurrentUser | null): AccessResult;
+  CONTENT_LANG_LABELS: Record<string, string>;
+  resolveChapterText(chapter: Chapter, preferredLang?: string, requestedLang?: string): {
+    text: string;
+    selectedLang: string;
+    preferredLang: string;
+    availableLangs: string[];
+  };
 }
 
 interface AuthModule {
@@ -132,6 +139,12 @@ export function getResumeChapter(workId: string, userId: string): Chapter | null
 // ---------- 访问控制 ----------
 export function canAccess(chapter: Pick<Chapter, 'access'>, user: CurrentUser | null): AccessResult {
   return content.canAccess(chapter, user);
+}
+
+export const CONTENT_LANG_LABELS = content.CONTENT_LANG_LABELS;
+
+export function resolveChapterText(chapter: Chapter, preferredLang?: string, requestedLang?: string) {
+  return content.resolveChapterText(chapter, preferredLang, requestedLang);
 }
 
 // ---------- 当前用户：从 session cookie 解析 ----------

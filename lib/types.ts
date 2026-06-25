@@ -32,6 +32,8 @@ export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 export interface ChapterVariants {
   /** 文字正文（Markdown） */
   text?: string;
+  /** 多语言文字正文（Markdown） */
+  texts?: Partial<Record<'zh' | 'ja' | 'en', string>>;
   /** 有声：音频 URL —— 小说的「有声」属性来源 */
   audioUrl?: string;
   /** 视频 URL —— 小说的「衍生视频」属性来源；或独立视频作品的剧集内容 */

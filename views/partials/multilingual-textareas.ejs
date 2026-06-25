@@ -1,0 +1,11 @@
+<%
+  var _texts = typeof texts !== 'undefined' && texts ? texts : {};
+  var _labels = { zh: '中文', ja: '日本語', en: 'English' };
+%>
+<div class="panel" style="padding:14px;margin-top:10px">
+  <p class="muted" style="margin-top:0">小说正文（Markdown，多语言可选填）</p>
+  <% ['zh', 'ja', 'en'].forEach(function(l){ %>
+    <label><%= _labels[l] %> 正文</label>
+    <textarea name="text_<%= l %>" class="markdown-editor" placeholder="在此填写 <%= _labels[l] %> 正文…"><%= _texts[l] || '' %></textarea>
+  <% }) %>
+</div>

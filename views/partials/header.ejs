@@ -10,7 +10,7 @@
     var _url      = (typeof canonical  !== 'undefined' && canonical)  ? canonical  : '';
     var _type     = (typeof ogType     !== 'undefined' && ogType)     ? ogType     : 'website';
     var _noindex  = (typeof noindex    !== 'undefined' && noindex);
-    var _locale   = lang === 'ja' ? 'ja_JP' : 'zh_CN';
+    var _locale   = lang === 'ja' ? 'ja_JP' : (lang === 'en' ? 'en_US' : 'zh_CN');
   %>
   <title><%= _title %></title>
   <meta name="description" content="<%= _desc %>" />
@@ -58,6 +58,7 @@
     <div class="lang-switch">
       <a href="/setlang/zh" class="btn sm ghost" style="<%= lang==='zh'?'font-weight:700':'opacity:0.6' %>">中</a>
       <a href="/setlang/ja" class="btn sm ghost" style="<%= lang==='ja'?'font-weight:700':'opacity:0.6' %>">日</a>
+      <a href="/setlang/en" class="btn sm ghost" style="<%= lang==='en'?'font-weight:700':'opacity:0.6' %>">EN</a>
     </div>
   </div>
 </header>

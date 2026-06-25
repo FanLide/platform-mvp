@@ -18,7 +18,7 @@
             <%= t('just_started') %>
           <% } %>
           &nbsp;·&nbsp;
-          <%= new Date(item.updatedAt).toLocaleDateString(lang === 'ja' ? 'ja-JP' : 'zh-CN', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) %>
+          <%= new Date(item.updatedAt).toLocaleDateString(lang === 'ja' ? 'ja-JP' : (lang === 'en' ? 'en-US' : 'zh-CN'), {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) %>
         </div>
       </a>
       <a class="btn sm" href="/chapter/<%= item.ch.id %>"><%= t('btn_continue_short') %></a>

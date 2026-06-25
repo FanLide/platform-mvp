@@ -8,8 +8,7 @@
   <label>序号（数字，决定排序）</label><input name="index" type="number" value="0" />
 
   <% if (canUploadNovel) { %>
-    <label>小说正文（Markdown）</label>
-    <textarea name="text" class="markdown-editor" placeholder="在此写小说正文…"></textarea>
+    <%- include('../partials/multilingual-textareas', { texts: {} }) %>
     <label>章节配图（可多选）</label><input type="file" name="images" accept="image/*" multiple />
     <label>有声版（可选 mp3/m4a）</label>
     <input type="file" name="audio" accept="audio/*" data-r2 data-kind="audio" data-url-field="audioUrl" />
