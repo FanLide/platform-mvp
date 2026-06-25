@@ -139,7 +139,8 @@ function textBodyFromRequest(body, fallbackLang) {
   });
   const legacy = (body.text || '').trim();
   if (legacy && !CONTENT_LANGS.some((lang) => texts[lang])) {
-    texts[CONTENT_LANGS.includes(fallbackLang) ? fallbackLang : 'ja'] = legacy;
+    const selected = CONTENT_LANGS.includes(body.contentLang) ? body.contentLang : fallbackLang;
+    texts[CONTENT_LANGS.includes(selected) ? selected : 'ja'] = legacy;
   }
   return texts;
 }

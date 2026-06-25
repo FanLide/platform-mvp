@@ -587,6 +587,16 @@ describe('用户端专区与创作者入口', () => {
     assert.equal(ch.variants.text, '作者正文');
     assert.equal(ch.variants.texts.zh, '作者正文');
 
+    res = await author.agent.post('/author/work/' + work.id + '/chapter').type('form')
+      .send({ _csrf: author.csrf, title: '日语章', index: '2', contentLang: 'ja', text: '日本語本文' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    const jaCh = data.chapters.find((c) => c.workId === work.id && c.title === '日语章');
+    assert.ok(jaCh);
+    assert.equal(jaCh.variants.texts.ja, '日本語本文');
+    assert.equal(jaCh.variants.texts.zh, '');
+
     res = await request(app).get('/audiobooks');
     assert.equal(res.status, 200);
     assert.ok(!res.text.includes(slug), '草稿不应公开出现在有声书区');

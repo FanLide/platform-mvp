@@ -8,7 +8,7 @@
   <label>序号（数字，决定排序）</label><input name="index" type="number" value="<%= ch.index %>" />
 
   <% if (canUploadNovel) { %>
-    <%- include('../partials/multilingual-textareas', { texts: (ch.variants && ch.variants.texts) || { ja: ch.variants.text || '' } }) %>
+    <%- include('../partials/multilingual-textareas', { texts: (ch.variants && ch.variants.texts) || { ja: ch.variants.text || '' }, selectedLang: work.lang || 'zh' }) %>
     <label>章节配图（新增上传会追加到现有配图）</label>
     <% if (ch.variants.imageUrls && ch.variants.imageUrls.length) { %>
       <div class="muted" style="font-size:12px;margin-bottom:6px">

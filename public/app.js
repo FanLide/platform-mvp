@@ -174,3 +174,20 @@ function _getCsrf() {
     });
   });
 })();
+
+// 多语言正文编辑：选择一个语种，只显示对应正文编辑器。
+(function () {
+  document.querySelectorAll('[data-multilingual-editor]').forEach(function (root) {
+    var select = root.querySelector('[data-content-lang-select]');
+    if (!select) return;
+    function sync() {
+      var active = select.value;
+      root.querySelectorAll('[data-content-lang-panel]').forEach(function (panel) {
+        var on = panel.getAttribute('data-content-lang-panel') === active;
+        panel.style.display = on ? '' : 'none';
+      });
+    }
+    select.addEventListener('change', sync);
+    sync();
+  });
+})();

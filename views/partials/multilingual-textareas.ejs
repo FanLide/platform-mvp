@@ -1,11 +1,24 @@
 <%
   var _texts = typeof texts !== 'undefined' && texts ? texts : {};
   var _labels = { zh: '中文', ja: '日本語', en: 'English' };
+  var _selected = typeof selectedLang !== 'undefined' && selectedLang ? selectedLang : '';
+  if (!['zh', 'ja', 'en'].includes(_selected)) {
+    _selected = _texts.zh ? 'zh' : (_texts.ja ? 'ja' : (_texts.en ? 'en' : 'zh'));
+  }
 %>
-<div class="panel" style="padding:14px;margin-top:10px">
-  <p class="muted" style="margin-top:0">小说正文（Markdown，多语言可选填）</p>
+<div class="panel multilingual-editor" style="padding:14px;margin-top:10px" data-multilingual-editor>
+  <p class="muted" style="margin-top:0">小说正文（Markdown）</p>
+  <label>本次编辑/上传的正文语种</label>
+  <select name="contentLang" data-content-lang-select>
+    <% ['zh', 'ja', 'en'].forEach(function(l){ %>
+      <option value="<%= l %>" <%= _selected === l ? 'selected' : '' %>><%= _labels[l] %></option>
+    <% }) %>
+  </select>
+  <p class="muted" style="font-size:12px;margin:8px 0 12px">选择语种后，在下方填写对应语言正文。切换语种不会清空其他语言已保存内容。</p>
   <% ['zh', 'ja', 'en'].forEach(function(l){ %>
-    <label><%= _labels[l] %> 正文</label>
-    <textarea name="text_<%= l %>" class="markdown-editor" placeholder="在此填写 <%= _labels[l] %> 正文…"><%= _texts[l] || '' %></textarea>
+    <div data-content-lang-panel="<%= l %>">
+      <label><%= _labels[l] %> 正文</label>
+      <textarea name="text_<%= l %>" class="markdown-editor" placeholder="在此填写 <%= _labels[l] %> 正文…"><%= _texts[l] || '' %></textarea>
+    </div>
   <% }) %>
 </div>

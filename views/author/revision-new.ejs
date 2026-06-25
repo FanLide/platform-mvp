@@ -11,7 +11,7 @@
   </div>
 
   <% if (canUploadNovel) { %>
-    <%- include('../partials/multilingual-textareas', { texts: existing && existing.patch.texts ? existing.patch.texts : ((ch.variants && ch.variants.texts) || { ja: ch.variants.text || '' }) }) %>
+    <%- include('../partials/multilingual-textareas', { texts: existing && existing.patch.texts ? existing.patch.texts : ((ch.variants && ch.variants.texts) || { ja: ch.variants.text || '' }), selectedLang: work.lang || 'zh' }) %>
     <label>替换配图（可多选；留空保留当前配图）</label><input type="file" name="images" accept="image/*" multiple />
     <label>替换有声版（留空保留当前音频）</label><input type="file" name="audio" accept="audio/*" />
   <% } %>
