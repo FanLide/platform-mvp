@@ -11,18 +11,95 @@ var _coverGrads = [
 function _coverGrad(s){ var h=0; for(var i=0;i<(s||'').length;i++) h=(h*31+s.charCodeAt(i))>>>0; return _coverGrads[h%_coverGrads.length]; }
 %>
 
-<div class="hero-band">
-  <div class="hero-inner">
-    <div class="hero-eyebrow">本周精选</div>
-    <h1 class="hero-title"><%= t('index_title') %></h1>
-    <p class="hero-sub muted"><%= t('index_subtitle') %></p>
-    <div class="row hero-actions">
-      <a class="btn primary hero-cta" href="/audiobooks"><%= t('section_audiobooks') %></a>
-      <a class="btn" href="/shorts"><%= t('section_shorts') %></a>
-      <% if (currentUser) { %><a class="btn ghost" href="/creator/apply"><%= t('creator_apply') %></a><% } %>
+<div class="hero-band" id="heroBand">
+  <%# 背景图层轮播 %>
+  <% if (heroImages && heroImages.length > 0) { %>
+    <div class="hero-slides" aria-hidden="true">
+      <% heroImages.forEach(function(img, idx){ %>
+        <div class="hero-slide<%= idx === heroImageIndex ? ' active' : '' %>"
+             style="background-image:linear-gradient(to right,rgba(14,12,11,0.88) 35%,rgba(14,12,11,0.25)),url('<%= img.url %>')">
+        </div>
+      <% }) %>
     </div>
+  <% } %>
+
+  <div class="hero-inner hero-align-<%= heroText.align %>">
+    <% if (heroText.showTitle) { %>
+      <div class="hero-eyebrow">本周精选</div>
+      <h1 class="hero-title"><%= heroText.customTitle || t('index_title') %></h1>
+    <% } %>
+    <% if (heroText.showSubtitle) { %>
+      <p class="hero-sub muted"><%= heroText.customSubtitle || t('index_subtitle') %></p>
+    <% } %>
+    <% if (heroText.showButtons) { %>
+      <div class="row hero-actions">
+        <a class="btn primary hero-cta" href="/audiobooks"><%= t('section_audiobooks') %></a>
+        <a class="btn" href="/shorts"><%= t('section_shorts') %></a>
+        <% if (currentUser) { %><a class="btn ghost" href="/creator/apply"><%= t('creator_apply') %></a><% } %>
+      </div>
+    <% } %>
   </div>
+
+  <%# 指示点 + 箭头（多张图时才显示）%>
+  <% if (heroImages && heroImages.length > 1) { %>
+    <div class="hero-nav">
+      <button class="hero-arrow hero-prev" aria-label="上一张">&#8592;</button>
+      <div class="hero-dots">
+        <% heroImages.forEach(function(img, idx){ %>
+          <button class="hero-dot<%= idx === heroImageIndex ? ' active' : '' %>" data-idx="<%= idx %>" aria-label="第 <%= idx+1 %> 张"></button>
+        <% }) %>
+      </div>
+      <button class="hero-arrow hero-next" aria-label="下一张">&#8594;</button>
+    </div>
+  <% } %>
 </div>
+
+<script>
+(function(){
+  var band = document.getElementById('heroBand');
+  if (!band) return;
+  var slides = band.querySelectorAll('.hero-slide');
+  var dots   = band.querySelectorAll('.hero-dot');
+  if (!slides.length) return;
+  var cur = <%= heroImageIndex %>;
+  var total = slides.length;
+  var timer;
+
+  function go(n) {
+    slides[cur].classList.remove('active');
+    if (dots[cur]) dots[cur].classList.remove('active');
+    cur = (n + total) % total;
+    slides[cur].classList.add('active');
+    if (dots[cur]) dots[cur].classList.add('active');
+    resetTimer();
+  }
+
+  function resetTimer() {
+    clearInterval(timer);
+    if (total > 1) timer = setInterval(function(){ go(cur + 1); }, 5000);
+  }
+
+  dots.forEach(function(d){ d.addEventListener('click', function(){ go(+this.dataset.idx); }); });
+  var prev = band.querySelector('.hero-prev');
+  var next = band.querySelector('.hero-next');
+  if (prev) prev.addEventListener('click', function(){ go(cur - 1); });
+  if (next) next.addEventListener('click', function(){ go(cur + 1); });
+
+  /* 触摸滑动 */
+  var tx = 0;
+  band.addEventListener('touchstart', function(e){ tx = e.touches[0].clientX; }, {passive:true});
+  band.addEventListener('touchend',   function(e){
+    var dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 40) go(dx < 0 ? cur + 1 : cur - 1);
+  }, {passive:true});
+
+  resetTimer();
+  /* 失焦暂停 */
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) clearInterval(timer); else resetTimer();
+  });
+})();
+</script>
 
 <% if (works.length === 0) { %>
   <div class="empty-state-grid">

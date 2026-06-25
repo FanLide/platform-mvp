@@ -92,6 +92,91 @@ img, video, audio { max-width: 100%; }
 .hero-actions { margin: 0; flex-wrap: wrap; gap: 12px; }
 .hero-cta { padding: clamp(10px, 1.5vw, 14px) clamp(20px, 3vw, 32px); font-size: clamp(14px, 1.2vw, 16px); }
 
+/* ── Hero 轮播 ─────────────────────────────────────── */
+.hero-slides {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 1.1s cubic-bezier(.4,0,.2,1), transform 6s ease;
+  will-change: opacity, transform;
+}
+.hero-slide.active {
+  opacity: 1;
+  transform: scale(1);
+}
+.hero-inner { position: relative; z-index: 1; }
+.hero-align-left   { text-align: left; }
+.hero-align-center { text-align: center; margin: 0 auto; }
+.hero-align-center .hero-title,
+.hero-align-center .hero-sub   { max-width: 100%; }
+.hero-align-center .hero-actions { justify-content: center; }
+.hero-align-right  { text-align: right; margin-left: auto; }
+.hero-align-right .hero-actions  { justify-content: flex-end; }
+
+/* 导航区 */
+.hero-nav {
+  position: absolute;
+  bottom: 28px;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 clamp(20px, 5vw, 80px);
+}
+.hero-dots {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.hero-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(237,232,224,0.3);
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.3s, transform 0.3s, width 0.3s;
+}
+.hero-dot.active {
+  background: var(--gold);
+  width: 22px;
+  border-radius: 3px;
+  transform: none;
+}
+.hero-arrow {
+  background: rgba(14,12,11,0.5);
+  border: 1px solid rgba(200,146,42,0.25);
+  color: var(--gold);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, border-color 0.2s;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.hero-arrow:hover {
+  background: rgba(200,146,42,0.15);
+  border-color: var(--gold);
+}
+
 /* 平板 768–1024 */
 @media (max-width: 1024px) {
   .hero-band { min-height: clamp(400px, 60vh, 600px); }
@@ -101,11 +186,15 @@ img, video, audio { max-width: 100%; }
 /* 手机 ≤ 760px */
 @media (max-width: 760px) {
   .hero-band { min-height: auto; padding: 0; }
-  .hero-inner { padding: 56px 20px 48px; }
+  .hero-inner { padding: 56px 20px 72px; }
   .hero-title { font-size: clamp(26px, 7vw, 36px); max-width: 100%; }
   .hero-sub { font-size: 15px; max-width: 100%; margin-bottom: 28px; }
   .hero-actions { gap: 10px; }
   .hero-cta { padding: 12px 24px; font-size: 15px; width: 100%; text-align: center; }
+  .hero-nav { bottom: 16px; gap: 10px; }
+  .hero-arrow { width: 30px; height: 30px; font-size: 13px; }
+  .hero-dot { width: 5px; height: 5px; }
+  .hero-dot.active { width: 16px; }
 }
 
 /* 小手机 ≤ 420px */

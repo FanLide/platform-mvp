@@ -1,0 +1,159 @@
+<%- include('../partials/header', { pageTitle: 'Hero 区域配置', noindex: true }) %>
+
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
+  <h1 style="margin:0">Hero 区域配置</h1>
+  <a class="btn sm" href="/admin">← 返回后台</a>
+</div>
+
+<% if (msg === 'uploaded') { %>
+  <div style="background:rgba(76,175,125,0.12);border:1px solid rgba(76,175,125,0.3);border-radius:8px;padding:12px 16px;margin-bottom:20px;color:var(--ok)">图片上传成功</div>
+<% } else if (msg === 'text_saved') { %>
+  <div style="background:rgba(76,175,125,0.12);border:1px solid rgba(76,175,125,0.3);border-radius:8px;padding:12px 16px;margin-bottom:20px;color:var(--ok)">文本配置已保存</div>
+<% } else if (msg === 'saved') { %>
+  <div style="background:rgba(76,175,125,0.12);border:1px solid rgba(76,175,125,0.3);border-radius:8px;padding:12px 16px;margin-bottom:20px;color:var(--ok)">设置已保存</div>
+<% } %>
+<% if (error) { %><div class="err"><%= error %></div><% } %>
+
+<!-- ── 文本配置 ── -->
+<div class="panel" style="margin-bottom:28px">
+  <h2 style="margin-top:0;font-size:16px;color:var(--muted);margin-bottom:20px">文本配置</h2>
+  <form method="post" action="/admin/hero-text">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+      <!-- 显示控制 -->
+      <div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:12px">显示项目</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" name="showTitle" value="1" <%= settings.heroText.showTitle ? 'checked' : '' %>>
+            <span>显示标题</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" name="showSubtitle" value="1" <%= settings.heroText.showSubtitle ? 'checked' : '' %>>
+            <span>显示副标题</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" name="showButtons" value="1" <%= settings.heroText.showButtons ? 'checked' : '' %>>
+            <span>显示按钮</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 对齐方向 -->
+      <div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:12px">文本对齐</div>
+        <div style="display:flex;gap:8px">
+          <% ['left','center','right'].forEach(function(a){ %>
+            <label style="flex:1;cursor:pointer">
+              <input type="radio" name="align" value="<%= a %>" <%= settings.heroText.align === a ? 'checked' : '' %> style="display:none">
+              <div class="hero-align-btn" data-val="<%= a %>" style="text-align:center;padding:10px 0;border-radius:8px;border:1px solid <%= settings.heroText.align === a ? 'var(--gold)' : 'var(--line)' %>;background:<%= settings.heroText.align === a ? 'rgba(200,146,42,0.1)' : 'var(--panel2)' %>;color:<%= settings.heroText.align === a ? 'var(--gold)' : 'var(--muted)' %>;font-size:13px;transition:all 0.15s">
+                <% if (a === 'left') { %>⬅ 左对齐<% } %>
+                <% if (a === 'center') { %>居中<% } %>
+                <% if (a === 'right') { %>右对齐 ➡<% } %>
+              </div>
+            </label>
+          <% }) %>
+        </div>
+      </div>
+    </div>
+
+    <!-- 自定义文本 -->
+    <div style="margin-bottom:14px">
+      <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px">
+        自定义标题 <span style="color:var(--faint)">（留空则使用系统默认）</span>
+      </label>
+      <input type="text" name="customTitle" value="<%= settings.heroText.customTitle || '' %>" placeholder="小说 · 有声 · 短剧，一处收藏" maxlength="120">
+    </div>
+    <div style="margin-bottom:20px">
+      <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px">
+        自定义副标题 <span style="color:var(--faint)">（留空则使用系统默认）</span>
+      </label>
+      <textarea name="customSubtitle" rows="2" maxlength="300" placeholder="在这里找到你的故事…"><%= settings.heroText.customSubtitle || '' %></textarea>
+    </div>
+
+    <button class="btn primary">保存文本配置</button>
+  </form>
+</div>
+
+<!-- ── 图片上传 ── -->
+<div class="panel" style="margin-bottom:28px">
+  <h2 style="margin-top:0;font-size:16px;color:var(--muted)">背景图片</h2>
+  <p class="muted" style="font-size:13px;margin-bottom:16px">建议尺寸：1920×900px 以上，16:9 或 3:1 横幅，JPG/PNG/WebP。多张图片将自动轮播。</p>
+  <form method="post" action="/admin/hero-images" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="row" style="align-items:flex-end;gap:12px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px">图片文件</label>
+        <input type="file" name="heroImage" accept="image/*" required style="width:100%">
+      </div>
+      <div style="flex:1;min-width:200px">
+        <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px">图片描述（alt，可选）</label>
+        <input type="text" name="alt" placeholder="例：秋夜书灯">
+      </div>
+      <button class="btn primary sm">上传</button>
+    </div>
+  </form>
+</div>
+
+<!-- ── 图片列表 ── -->
+<% if (settings.heroImages.length === 0) { %>
+  <div class="panel" style="text-align:center;padding:48px;color:var(--muted)">
+    <p>还没有上传任何 Hero 背景图片</p>
+    <p style="font-size:13px">无图时显示默认渐变背景</p>
+  </div>
+<% } else { %>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px">
+    <% settings.heroImages.forEach(function(img, idx){ %>
+      <div class="panel" style="padding:0;overflow:hidden;border:2px solid <%= idx === settings.heroImageIndex ? 'var(--gold)' : 'var(--line)' %>">
+        <div style="position:relative;aspect-ratio:16/7;overflow:hidden">
+          <img src="<%= img.url %>" alt="<%= img.alt || '' %>" style="width:100%;height:100%;object-fit:cover">
+          <% if (idx === settings.heroImageIndex) { %>
+            <span style="position:absolute;top:10px;left:10px;background:var(--gold);color:#0E0C0B;font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;letter-spacing:0.05em">当前起始</span>
+          <% } %>
+          <span style="position:absolute;top:10px;right:10px;background:rgba(14,12,11,0.7);color:var(--muted);font-size:11px;padding:2px 8px;border-radius:99px">#<%= idx + 1 %></span>
+        </div>
+        <div style="padding:12px 14px">
+          <div style="font-size:13px;color:var(--muted);margin-bottom:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><%= img.alt || '（无描述）' %></div>
+          <div class="row" style="gap:8px;margin:0">
+            <% if (idx !== settings.heroImageIndex) { %>
+              <form method="post" action="/admin/hero-images/active" style="flex:1">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="index" value="<%= idx %>">
+                <button class="btn sm primary" style="width:100%">设为起始</button>
+              </form>
+            <% } else { %>
+              <span style="flex:1;text-align:center;font-size:13px;color:var(--gold)">轮播起点</span>
+            <% } %>
+            <form method="post" action="/admin/hero-images/<%= img.id %>/delete" onsubmit="return confirm('确认删除此图片？')">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn sm danger">删除</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+<% } %>
+
+<script>
+/* 对齐选择器交互 */
+document.querySelectorAll('input[name="align"]').forEach(function(radio){
+  radio.addEventListener('change', function(){
+    document.querySelectorAll('.hero-align-btn').forEach(function(btn){
+      var active = btn.dataset.val === radio.value;
+      btn.style.borderColor  = active ? 'var(--gold)'                  : 'var(--line)';
+      btn.style.background   = active ? 'rgba(200,146,42,0.1)'         : 'var(--panel2)';
+      btn.style.color        = active ? 'var(--gold)'                  : 'var(--muted)';
+    });
+  });
+});
+document.querySelectorAll('.hero-align-btn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var radio = document.querySelector('input[name="align"][value="'+btn.dataset.val+'"]');
+    if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change')); }
+  });
+});
+</script>
+
+<%- include('../partials/footer') %>

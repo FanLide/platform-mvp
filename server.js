@@ -381,7 +381,11 @@ app.get('/', (req, res) => {
   const list = publicWorks();
   const audiobooks = list.filter((w) => workHasAudioBook(w.id));
   const shorts = shortVideoItems().slice(0, 8);
-  res.render('index', { works: list, audiobooks, shorts });
+  const d = db.read();
+  const heroImages = d.siteSettings.heroImages || [];
+  const heroImageIndex = d.siteSettings.heroImageIndex || 0;
+  const heroText = d.siteSettings.heroText || { showTitle: true, showSubtitle: true, showButtons: true, align: 'left', customTitle: '', customSubtitle: '' };
+  res.render('index', { works: list, audiobooks, shorts, heroImages, heroImageIndex, heroText });
 });
 
 app.get('/audiobooks', (req, res) => {
@@ -1306,6 +1310,54 @@ app.post('/admin/media/:id/delete', auth.requireAdmin, csrf.protect, (req, res) 
   }
   res.redirect('/admin/media');
 });
+app.get('/admin/hero-images', auth.requireAdmin, (req, res) => {
+  const d = db.read();
+  res.render('admin/hero-images', { settings: d.siteSettings, error: null, msg: req.query.msg || null, noindex: true });
+});
+app.post('/admin/hero-text', auth.requireAdmin, csrf.protect, (req, res) => {
+  const d = db.read();
+  d.siteSettings.heroText = {
+    showTitle:    req.body.showTitle    === '1',
+    showSubtitle: req.body.showSubtitle === '1',
+    showButtons:  req.body.showButtons  === '1',
+    align:        ['left','center','right'].includes(req.body.align) ? req.body.align : 'left',
+    customTitle:    (req.body.customTitle    || '').slice(0, 120),
+    customSubtitle: (req.body.customSubtitle || '').slice(0, 300),
+  };
+  db.write(d);
+  res.redirect('/admin/hero-images?msg=text_saved');
+});
+app.post('/admin/hero-images', auth.requireAdmin, upload.single('heroImage'), csrf.protect, persistUploadedMedia, (req, res) => {
+  const d = db.read();
+  if (!req.file) return res.render('admin/hero-images', { settings: d.siteSettings, error: '请选择图片文件', msg: null, noindex: true });
+  const finalUrl = req.file.url || req.body.assetUrl || `/uploads/${req.file.filename}`;
+  d.siteSettings.heroImages.push({ id: db.id(), url: finalUrl, alt: req.body.alt || '', createdAt: Date.now() });
+  logAudit(d, req, 'hero.image.add', 'siteSettings', 'hero', req.body.alt || '', finalUrl);
+  db.write(d);
+  res.redirect('/admin/hero-images?msg=uploaded');
+});
+app.post('/admin/hero-images/active', auth.requireAdmin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const idx = parseInt(req.body.index, 10);
+  if (!isNaN(idx) && idx >= 0 && idx < d.siteSettings.heroImages.length) {
+    d.siteSettings.heroImageIndex = idx;
+    db.write(d);
+  }
+  res.redirect('/admin/hero-images?msg=saved');
+});
+app.post('/admin/hero-images/:id/delete', auth.requireAdmin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const img = d.siteSettings.heroImages.find((x) => x.id === req.params.id);
+  if (img) {
+    d.siteSettings.heroImages = d.siteSettings.heroImages.filter((x) => x.id !== req.params.id);
+    if (d.siteSettings.heroImageIndex >= d.siteSettings.heroImages.length) d.siteSettings.heroImageIndex = 0;
+    removeUploadedFile(img.url);
+    logAudit(d, req, 'hero.image.delete', 'siteSettings', 'hero', img.alt || '', img.url);
+    db.write(d);
+  }
+  res.redirect('/admin/hero-images');
+});
+
 app.get('/admin/notifications', auth.requireAdmin, (req, res) => {
   const mails = (db.read().mailLogs || []).slice(0, 200);
   res.render('admin/notifications', { mails, noindex: true });
