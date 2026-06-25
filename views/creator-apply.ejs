@@ -1,49 +1,194 @@
 <%- include('partials/header', { pageTitle: '申请成为作者', noindex: true }) %>
 
-<form class="form" method="post" action="/creator/apply">
-  <h1>申请成为作者</h1>
-  <p class="muted">通过后可开放作者上传入口，用于提交自己的书籍、有声内容或短视频。</p>
-  <% if (existing) { %>
-    <div class="panel muted">当前申请状态：<span class="tag"><%= existing.status %></span></div>
-  <% } %>
-  <% if (error) { %><div class="err"><%= error %></div><% } %>
-  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-  <label>作者名 *</label>
-  <input name="displayName" value="<%= existing ? existing.displayName : (fullUser.authorProfile && fullUser.authorProfile.displayName ? fullUser.authorProfile.displayName : currentUser.name) %>" required maxlength="80">
-  <% const selectedType = existing ? existing.authorType : (fullUser.authorProfile && fullUser.authorProfile.authorType); %>
-  <% const selectedGenres = existing ? (existing.genres || []) : ((fullUser.authorProfile && fullUser.authorProfile.genres) || []); %>
-  <% const selectedAge = existing ? existing.ageRange : (fullUser.authorProfile && fullUser.authorProfile.ageRange); %>
-  <label>作者类型 *</label>
-  <select name="authorType" required>
-    <option value="">请选择</option>
-    <option value="novel" <%= selectedType==='novel'?'selected':'' %>>小说作者</option>
-    <option value="video" <%= selectedType==='video'?'selected':'' %>>视频作者</option>
-    <option value="both" <%= selectedType==='both'?'selected':'' %>>小说 + 视频作者</option>
-  </select>
-  <label>题材方向 *（最多选 5 个）</label>
-  <div class="check-grid">
-    <% (authorGenres || []).forEach(function(g){ %>
-      <label><input type="checkbox" name="genres" value="<%= g %>" <%= selectedGenres.includes(g)?'checked':'' %>> <%= ({ fantasy:'奇幻', romance:'恋爱', history:'历史', 'sci-fi':'科幻', mystery:'悬疑', horror:'恐怖', 'slice-of-life':'日常', business:'商业', education:'知识/教育', other:'其他' })[g] || g %></label>
-    <% }) %>
+<%
+const statusLabel = {
+  pending:  { text: '审核中',   cls: 'warn'   },
+  approved: { text: '已通过',   cls: 'ok'     },
+  rejected: { text: '未通过',   cls: 'danger' },
+  draft:    { text: '草稿',     cls: 'muted'  }
+};
+const st = existing ? (statusLabel[existing.status] || { text: existing.status, cls: 'muted' }) : null;
+const isApproved = existing && existing.status === 'approved';
+const locked = editStatus && editStatus.locked;
+const editsLeft = editStatus ? Math.max(0, editMax - editStatus.editsInWindow) : editMax;
+%>
+
+<div class="profile-layout">
+
+  <!-- 左侧：状态卡 -->
+  <div class="profile-sidebar">
+
+    <div class="panel">
+      <h2 style="font-size:13px;margin-top:0;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em">申请状态</h2>
+      <% if (!existing) { %>
+        <div class="row" style="gap:8px;align-items:center">
+          <span style="width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none"></span>
+          <span style="font-size:14px;color:var(--muted)">尚未提交</span>
+        </div>
+        <p class="muted" style="font-size:12px;margin:10px 0 0">填写右侧表单后提交申请</p>
+      <% } else { %>
+        <div class="row" style="gap:8px;align-items:center;margin-bottom:10px">
+          <span style="width:8px;height:8px;border-radius:50%;background:var(--<%= st.cls %>);flex:none"></span>
+          <span style="font-size:15px;font-weight:600;color:var(--<%= st.cls %>)"><%= st.text %></span>
+        </div>
+        <p class="muted" style="font-size:12px;margin:0 0 4px">类型：<%= ({ novel:'小说作者', video:'视频作者', both:'小说+视频' })[existing.authorType] || '—' %></p>
+        <p class="muted" style="font-size:12px;margin:0 0 4px">作者名：<%= existing.displayName %></p>
+        <p class="muted" style="font-size:12px;margin:0">提交于：<%= new Date(existing.createdAt).toLocaleDateString('zh-CN') %></p>
+        <% if (existing.status === 'approved') { %>
+          <div style="margin-top:14px">
+            <a class="btn primary sm" href="/author" style="display:block;text-align:center">进入作者工作台</a>
+          </div>
+        <% } %>
+        <% if (existing.status === 'rejected' && existing.reviewNote) { %>
+          <div style="margin-top:12px;padding:10px 12px;background:var(--panel2);border-radius:8px;border-left:3px solid var(--danger)">
+            <p class="muted" style="font-size:12px;margin:0;line-height:1.6">拒绝原因：<%= existing.reviewNote %></p>
+          </div>
+        <% } %>
+      <% } %>
+    </div>
+
+    <% if (existing && !isApproved) { %>
+    <div class="panel">
+      <h2 style="font-size:13px;margin-top:0;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em">修改限额</h2>
+      <% if (locked) { %>
+        <div class="row" style="gap:8px;align-items:center;margin-bottom:8px">
+          <span style="font-size:20px">🔒</span>
+          <span style="font-size:14px;color:var(--warn);font-weight:600">已锁定</span>
+        </div>
+        <p class="muted" style="font-size:12px;margin:0;line-height:1.6">
+          修改次数过多，锁定至<br>
+          <strong style="color:var(--text)"><%= new Date(editStatus.lockedUntil).toLocaleString('zh-CN', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' }) %></strong><br>
+          后可再次修改
+        </p>
+      <% } else { %>
+        <div style="margin-bottom:8px">
+          <% for (let i = 0; i < editMax; i++) { %>
+            <span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;background:<%= i < (editMax - editsLeft) ? 'var(--warn)' : 'var(--ok)' %>"></span>
+          <% } %>
+        </div>
+        <p class="muted" style="font-size:12px;margin:0">7 天内还可修改 <strong style="color:var(--text)"><%= editsLeft %></strong> 次</p>
+        <p class="muted" style="font-size:11px;margin:6px 0 0;line-height:1.5">超过 <%= editMax %> 次后锁定 24 小时</p>
+      <% } %>
+    </div>
+    <% } %>
+
+    <div style="padding:0 4px">
+      <a class="btn ghost sm" href="/profile" style="display:block;text-align:center">返回个人资料</a>
+    </div>
+
   </div>
-  <label>年龄段 *</label>
-  <select name="ageRange" required>
-    <option value="">请选择</option>
-    <option value="under18" <%= selectedAge==='under18'?'selected':'' %>>18 岁以下</option>
-    <option value="18-24" <%= selectedAge==='18-24'?'selected':'' %>>18-24</option>
-    <option value="25-34" <%= selectedAge==='25-34'?'selected':'' %>>25-34</option>
-    <option value="35-44" <%= selectedAge==='35-44'?'selected':'' %>>35-44</option>
-    <option value="45plus" <%= selectedAge==='45plus'?'selected':'' %>>45 岁以上</option>
-    <option value="prefer-not" <%= selectedAge==='prefer-not'?'selected':'' %>>不愿透露</option>
-  </select>
-  <label>作者简介 / 创作方向 *</label>
-  <textarea name="bio" required placeholder="例如：历史穿越、有声故事、短剧脚本、角色短视频等。"><%= existing ? existing.bio : (fullUser.authorProfile && fullUser.authorProfile.bio ? fullUser.authorProfile.bio : '') %></textarea>
-  <label>样稿或作品链接（可选）</label>
-  <input name="sampleUrl" value="<%= existing ? existing.sampleUrl : (fullUser.authorProfile && fullUser.authorProfile.sampleUrl ? fullUser.authorProfile.sampleUrl : '') %>" placeholder="https://...">
-  <p style="margin-top:16px">
-    <button class="btn primary">提交申请</button>
-    <a class="btn ghost" href="/profile">返回个人资料</a>
-  </p>
-</form>
+
+  <!-- 右侧：表单 -->
+  <div class="profile-main">
+    <div class="panel">
+      <h1 style="margin-top:0;font-size:20px"><%= existing ? '修改申请' : '申请成为作者' %></h1>
+      <% if (!existing) { %>
+        <p class="muted" style="margin-bottom:20px;font-size:14px">通过后可开放作者上传入口，用于提交自己的书籍、有声内容或短视频。</p>
+      <% } %>
+
+      <% if (error) { %><div class="err" style="margin-bottom:16px"><%= error %></div><% } %>
+
+      <% if (locked) { %>
+        <div style="padding:20px;background:var(--panel2);border-radius:10px;border:1px solid var(--line);text-align:center">
+          <p style="font-size:24px;margin:0 0 8px">🔒</p>
+          <p style="margin:0;font-size:14px;color:var(--warn);font-weight:600">修改功能暂时锁定</p>
+          <p class="muted" style="font-size:13px;margin:8px 0 0">锁定至 <%= new Date(editStatus.lockedUntil).toLocaleString('zh-CN') %></p>
+        </div>
+      <% } else { %>
+
+      <form method="post" action="/creator/apply">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <%
+        const selType   = existing ? existing.authorType      : (fullUser.authorProfile && fullUser.authorProfile.authorType);
+        const selGenres = existing ? (existing.genres || [])  : ((fullUser.authorProfile && fullUser.authorProfile.genres) || []);
+        const selAge    = existing ? existing.ageRange         : (fullUser.authorProfile && fullUser.authorProfile.ageRange);
+        const selName   = existing ? existing.displayName     : (fullUser.authorProfile && fullUser.authorProfile.displayName ? fullUser.authorProfile.displayName : currentUser.name);
+        const selBio    = existing ? existing.bio             : (fullUser.authorProfile && fullUser.authorProfile.bio ? fullUser.authorProfile.bio : '');
+        const selUrl    = existing ? existing.sampleUrl       : (fullUser.authorProfile && fullUser.authorProfile.sampleUrl ? fullUser.authorProfile.sampleUrl : '');
+        %>
+
+        <div class="form-row-2" style="margin-bottom:16px">
+          <div>
+            <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px">作者名 *</label>
+            <input name="displayName" value="<%= selName %>" required maxlength="80"
+              style="width:100%;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)">
+          </div>
+          <div>
+            <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px">作者类型 *</label>
+            <select name="authorType" required
+              style="width:100%;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)">
+              <option value="">请选择</option>
+              <option value="novel" <%= selType==='novel'?'selected':'' %>>小说作者</option>
+              <option value="video" <%= selType==='video'?'selected':'' %>>视频作者</option>
+              <option value="both"  <%= selType==='both' ?'selected':'' %>>小说 + 视频作者</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom:16px">
+          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:8px">题材方向 * <span class="muted">(最多选 5 个)</span></label>
+          <div class="check-grid">
+            <% (authorGenres || []).forEach(function(g){ %>
+              <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer">
+                <input type="checkbox" name="genres" value="<%= g %>" <%= selGenres.includes(g)?'checked':'' %>>
+                <%= ({ fantasy:'奇幻', romance:'恋爱', history:'历史', 'sci-fi':'科幻', mystery:'悬疑', horror:'恐怖', 'slice-of-life':'日常', business:'商业', education:'知识/教育', other:'其他' })[g] || g %>
+              </label>
+            <% }) %>
+          </div>
+        </div>
+
+        <div style="margin-bottom:16px">
+          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px">年龄段 *</label>
+          <select name="ageRange" required
+            style="width:100%;max-width:240px;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)">
+            <option value="">请选择</option>
+            <option value="under18"    <%= selAge==='under18'   ?'selected':'' %>>18 岁以下</option>
+            <option value="18-24"      <%= selAge==='18-24'     ?'selected':'' %>>18–24</option>
+            <option value="25-34"      <%= selAge==='25-34'     ?'selected':'' %>>25–34</option>
+            <option value="35-44"      <%= selAge==='35-44'     ?'selected':'' %>>35–44</option>
+            <option value="45plus"     <%= selAge==='45plus'    ?'selected':'' %>>45 岁以上</option>
+            <option value="prefer-not" <%= selAge==='prefer-not'?'selected':'' %>>不愿透露</option>
+          </select>
+        </div>
+
+        <div style="margin-bottom:16px">
+          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px">作者简介 / 创作方向 *</label>
+          <textarea name="bio" required rows="4" placeholder="例如：历史穿越、有声故事、短剧脚本、角色短视频等。"
+            style="width:100%;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);resize:vertical;font-size:14px;line-height:1.6"><%= selBio %></textarea>
+        </div>
+
+        <div style="margin-bottom:24px">
+          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px">样稿或作品链接 <span class="muted">(可选)</span></label>
+          <input name="sampleUrl" value="<%= selUrl %>" placeholder="https://..."
+            style="width:100%;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)">
+        </div>
+
+        <div class="row" style="gap:12px">
+          <button class="btn primary" type="submit"><%= existing ? '保存修改' : '提交申请' %></button>
+          <% if (existing && !isApproved) { %>
+            <span class="muted" style="font-size:13px;align-self:center">剩余 <%= editsLeft %> 次修改机会（7天内）</span>
+          <% } %>
+        </div>
+      </form>
+
+      <% } %>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  const boxes = document.querySelectorAll('input[name="genres"]');
+  const MAX = 5;
+  boxes.forEach(function(b) {
+    b.addEventListener('change', function() {
+      const checked = document.querySelectorAll('input[name="genres"]:checked');
+      if (checked.length > MAX) { b.checked = false; }
+    });
+  });
+})();
+</script>
 
 <%- include('partials/footer') %>

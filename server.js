@@ -833,6 +833,22 @@ app.post('/profile/password', auth.requireLogin, csrf.protect, (req, res) => {
   res.redirect('/profile?msg=profile_password_updated');
 });
 
+// 7天内最多修改 3 次（approved 状态不受限）；超限锁定 24 小时
+const APPLY_EDIT_WINDOW = 7 * 24 * 60 * 60 * 1000;
+const APPLY_EDIT_MAX   = 3;
+const APPLY_LOCK_MS    = 24 * 60 * 60 * 1000;
+
+function applyEditStatus(appItem) {
+  if (!appItem) return { locked: false, editsInWindow: 0, lockedUntil: null };
+  if (appItem.status === 'approved') return { locked: false, editsInWindow: 0, lockedUntil: null };
+  const now = Date.now();
+  if (appItem.editLockedUntil && now < appItem.editLockedUntil) {
+    return { locked: true, editsInWindow: APPLY_EDIT_MAX, lockedUntil: appItem.editLockedUntil };
+  }
+  const history = (appItem.editHistory || []).filter((t) => now - t < APPLY_EDIT_WINDOW);
+  return { locked: false, editsInWindow: history.length, lockedUntil: null };
+}
+
 app.get('/creator/apply', auth.requireLogin, (req, res) => {
   const d = db.read();
   const existing = (d.authorApplications || []).find((a) => a.userId === req.user.id) || null;
@@ -843,6 +859,8 @@ app.get('/creator/apply', auth.requireLogin, (req, res) => {
     authorTypes: AUTHOR_TYPES,
     authorGenres: AUTHOR_GENRES,
     ageRanges: AGE_RANGES,
+    editStatus: applyEditStatus(existing),
+    editMax: APPLY_EDIT_MAX,
     error: null,
     noindex: true
   });
@@ -857,32 +875,46 @@ app.post('/creator/apply', auth.requireLogin, csrf.protect, (req, res) => {
   const ageRange = normalizeAgeRange(req.body.ageRange);
   const bio = (req.body.bio || '').trim();
   const sampleUrl = (req.body.sampleUrl || '').trim();
+  const appItem = (d.authorApplications || []).find((a) => a.userId === req.user.id) || null;
+  const editSt = applyEditStatus(appItem);
   const applyView = {
-    existing: (d.authorApplications || []).find((a) => a.userId === req.user.id) || null,
+    existing: appItem,
     fullUser: fullUser || {},
     authorTypes: AUTHOR_TYPES,
     authorGenres: AUTHOR_GENRES,
     ageRanges: AGE_RANGES,
+    editStatus: editSt,
+    editMax: APPLY_EDIT_MAX,
     noindex: true
   };
-  if (!displayName || !bio || !authorType || !genres.length || !ageRange) {
-    return res.render('creator-apply', {
-      ...applyView,
-      error: '作者名、作者类型、题材、年龄段和简介必填'
-    });
+
+  if (editSt.locked) {
+    return res.render('creator-apply', { ...applyView, error: '修改次数过多，请等待锁定期结束后再试。' });
   }
-  let appItem = (d.authorApplications || []).find((a) => a.userId === req.user.id);
-  if (appItem) {
-    appItem.displayName = displayName;
-    appItem.authorType = authorType;
-    appItem.genres = genres;
-    appItem.ageRange = ageRange;
-    appItem.bio = bio;
-    appItem.sampleUrl = sampleUrl;
-    appItem.status = appItem.status === 'approved' ? 'approved' : 'pending';
-    appItem.updatedAt = Date.now();
+  if (!displayName || !bio || !authorType || !genres.length || !ageRange) {
+    return res.render('creator-apply', { ...applyView, error: '作者名、作者类型、题材、年龄段和简介必填' });
+  }
+
+  let item = appItem;
+  const now = Date.now();
+  if (item) {
+    item.displayName = displayName;
+    item.authorType = authorType;
+    item.genres = genres;
+    item.ageRange = ageRange;
+    item.bio = bio;
+    item.sampleUrl = sampleUrl;
+    item.status = item.status === 'approved' ? 'approved' : 'pending';
+    item.updatedAt = now;
+    // track edit history (only for non-approved)
+    if (item.status !== 'approved') {
+      item.editHistory = [...((item.editHistory || []).filter((t) => now - t < APPLY_EDIT_WINDOW)), now];
+      if (item.editHistory.length >= APPLY_EDIT_MAX) {
+        item.editLockedUntil = now + APPLY_LOCK_MS;
+      }
+    }
   } else {
-    appItem = {
+    item = {
       id: db.id(),
       userId: req.user.id,
       userEmail: req.user.email,
@@ -894,25 +926,27 @@ app.post('/creator/apply', auth.requireLogin, csrf.protect, (req, res) => {
       bio,
       sampleUrl,
       status: 'pending',
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      editHistory: [now],
+      editLockedUntil: null,
+      createdAt: now,
+      updatedAt: now,
     };
-    d.authorApplications.unshift(appItem);
+    d.authorApplications.unshift(item);
   }
   if (fullUser) {
     fullUser.authorProfile = {
-      status: appItem.status,
+      status: item.status,
       authorType,
       genres,
       ageRange,
       displayName,
       bio,
       sampleUrl,
-      applicationId: appItem.id,
-      updatedAt: Date.now(),
+      applicationId: item.id,
+      updatedAt: now,
     };
   }
-  logAudit(d, req, 'creator.apply', 'authorApplication', appItem.id, displayName, appItem.status);
+  logAudit(d, req, 'creator.apply', 'authorApplication', item.id, displayName, item.status);
   db.write(d);
   res.redirect('/profile?msg=creator_application_submitted');
 });
