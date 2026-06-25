@@ -479,7 +479,7 @@ h2 {
 .form label { display: block; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
 .form input, .form textarea, .form select,
 input, textarea, select { max-width: 100%; }
-.form input, .form textarea, .form select {
+.form input:not([type=checkbox]):not([type=radio]), .form textarea, .form select {
   width: 100%;
   padding: 10px 14px;
   background: var(--panel2);
@@ -488,7 +488,7 @@ input, textarea, select { max-width: 100%; }
   color: var(--text);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.form input:focus, .form textarea:focus, .form select:focus {
+.form input:not([type=checkbox]):not([type=radio]):focus, .form textarea:focus, .form select:focus {
   outline: none;
   border-color: var(--gold-dim);
   box-shadow: 0 0 0 3px rgba(200, 146, 42, 0.12);
@@ -681,8 +681,8 @@ pre { max-width: 100%; overflow: auto; }
   .tag, .pill { font-size: 11px; }
   .form { margin: 20px auto; }
   .form label { font-size: 13px; }
-  .form input, .form textarea, .form select,
-  input, textarea, select { font-size: 16px; }
+  .form input:not([type=checkbox]):not([type=radio]), .form textarea, .form select,
+  input:not([type=checkbox]):not([type=radio]), textarea, select { font-size: 16px; }
   .chapter-list a { padding: 10px; gap: 8px; }
   .reader { font-size: 16px; line-height: 1.9; max-width: 100%; }
   .reader blockquote { padding: 0.15em 0.8em; }
