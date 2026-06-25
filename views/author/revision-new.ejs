@@ -1,12 +1,14 @@
 <%- include('../partials/header', { pageTitle: '提交改稿申请', useRichTextEditor: true, noindex: true }) %>
-<form class="form" method="post" action="/author/chapter/<%= ch.id %>/revision" enctype="multipart/form-data">
+<form class="form-wide" method="post" action="/author/chapter/<%= ch.id %>/revision" enctype="multipart/form-data">
   <h1>提交改稿申请</h1>
   <p class="muted">作品：<%= work.title %>。线上内容不会立即变化，管理员审核通过后才会替换。</p>
   <% if (existing) { %><div class="panel muted">已有待审核改稿，提交新版本会替换上一版待审稿。</div><% } %>
   <% if (error) { %><div class="err"><%= error %></div><% } %>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-  <label>标题 *</label><input name="title" value="<%= existing ? existing.patch.title : ch.title %>" required />
-  <label>序号</label><input name="index" type="number" value="<%= existing ? existing.patch.index : ch.index %>" />
+  <div class="form-row-2">
+    <div><label>标题 *</label><input name="title" value="<%= existing ? existing.patch.title : ch.title %>" required /></div>
+    <div><label>序号</label><input name="index" type="number" value="<%= existing ? existing.patch.index : ch.index %>" /></div>
+  </div>
 
   <% if (canUploadNovel) { %>
     <label>小说正文（Markdown）</label>

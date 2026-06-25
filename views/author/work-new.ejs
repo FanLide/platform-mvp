@@ -1,5 +1,5 @@
 <%- include('../partials/header', { pageTitle: '作者新建作品', noindex: true }) %>
-<form class="form" method="post" action="/author/work" enctype="multipart/form-data" data-direct-upload>
+<form class="form-wide" method="post" action="/author/work" enctype="multipart/form-data" data-direct-upload>
   <h1>新建作品</h1>
   <p class="muted">作品创建后默认是草稿，后续可上传小说章节、有声内容或短视频。</p>
   <% if (error) { %><div class="err"><%= error %></div><% } %>

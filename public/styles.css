@@ -476,10 +476,13 @@ h2 {
 
 /* ─── Forms ─────────────────────────────────────────────────────── */
 .form { width: 100%; max-width: 420px; margin: 30px auto; }
-.form label { display: block; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
+.form-wide { width: 100%; max-width: 100%; margin: 30px 0; }
+.form label, .form-wide label { display: block; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
 .form input, .form textarea, .form select,
+.form-wide input, .form-wide textarea, .form-wide select,
 input, textarea, select { max-width: 100%; }
-.form input:not([type=checkbox]):not([type=radio]), .form textarea, .form select {
+.form input:not([type=checkbox]):not([type=radio]), .form textarea, .form select,
+.form-wide input:not([type=checkbox]):not([type=radio]), .form-wide textarea, .form-wide select {
   width: 100%;
   padding: 10px 14px;
   background: var(--panel2);
@@ -488,12 +491,23 @@ input, textarea, select { max-width: 100%; }
   color: var(--text);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.form input:not([type=checkbox]):not([type=radio]):focus, .form textarea:focus, .form select:focus {
+.form input:not([type=checkbox]):not([type=radio]):focus, .form textarea:focus, .form select:focus,
+.form-wide input:not([type=checkbox]):not([type=radio]):focus, .form-wide textarea:focus, .form-wide select:focus {
   outline: none;
   border-color: var(--gold-dim);
   box-shadow: 0 0 0 3px rgba(200, 146, 42, 0.12);
 }
-.form textarea { min-height: 160px; resize: vertical; }
+.form textarea, .form-wide textarea { min-height: 160px; resize: vertical; }
+
+/* 宽表单两栏布局（PC） */
+.form-wide .form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 760px) {
+  .form-wide .form-row-2 { grid-template-columns: 1fr; }
+}
 .err { color: var(--danger); font-size: 14px; margin: 8px 0; }
 
 /* ─── Stars ──────────────────────────────────────────────────────── */

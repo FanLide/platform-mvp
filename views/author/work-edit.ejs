@@ -1,5 +1,5 @@
 <%- include('../partials/header', { pageTitle: '编辑作者作品', noindex: true }) %>
-<form class="form" method="post" action="/author/work/<%= work.id %>/edit" enctype="multipart/form-data" data-direct-upload>
+<form class="form-wide" method="post" action="/author/work/<%= work.id %>/edit" enctype="multipart/form-data" data-direct-upload>
   <h1>编辑作品</h1>
   <p class="muted">仅草稿和待审核作品可编辑；待审核作品编辑后会退回草稿。</p>
   <% if (error) { %><div class="err"><%= error %></div><% } %>

@@ -1,5 +1,5 @@
 <%- include('../partials/header', { pageTitle: '编辑章节', useRichTextEditor: true }) %>
-<form class="form" method="post" action="/admin/chapter/<%= ch.id %>/edit" enctype="multipart/form-data" data-direct-upload>
+<form class="form-wide" method="post" action="/admin/chapter/<%= ch.id %>/edit" enctype="multipart/form-data" data-direct-upload>
   <h1>编辑章节</h1>
   <p class="muted">作品：<%= work.title %></p>
   <% if (error) { %><div class="err"><%= error %></div><% } %>

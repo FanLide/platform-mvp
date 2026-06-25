@@ -1,5 +1,5 @@
 <%- include('../partials/header', { pageTitle: '上传作品内容', useRichTextEditor: true, noindex: true }) %>
-<form class="form" method="post" action="/author/work/<%= work.id %>/chapter" enctype="multipart/form-data" data-direct-upload>
+<form class="form-wide" method="post" action="/author/work/<%= work.id %>/chapter" enctype="multipart/form-data" data-direct-upload>
   <h1>上传章节 / 短视频</h1>
   <p class="muted">作品：<%= work.title %></p>
   <% if (error) { %><div class="err"><%= error %></div><% } %>

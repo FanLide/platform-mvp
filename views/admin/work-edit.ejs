@@ -1,5 +1,5 @@
 <%- include('../partials/header', { pageTitle: '编辑作品' }) %>
-<form class="form" method="post" action="/admin/work/<%= work.id %>/edit" enctype="multipart/form-data" data-direct-upload>
+<form class="form-wide" method="post" action="/admin/work/<%= work.id %>/edit" enctype="multipart/form-data" data-direct-upload>
   <h1>编辑作品</h1>
   <% if (error) { %><div class="err"><%= error %></div><% } %>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
