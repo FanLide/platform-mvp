@@ -425,7 +425,68 @@ describe('富文本编辑器', () => {
 });
 
 // ════════════════════════════════════════════════════════════════
-// 10. 用户端专区 / 邀请 / 作者申请
+// 10. Hero 图片配置
+// ════════════════════════════════════════════════════════════════
+describe('Hero 图片配置', () => {
+  it('管理员可为每张 Hero 图配置三语标题和文字', async () => {
+    const { agent, csrf } = await freshAdminAgent();
+    const file = path.join(os.tmpdir(), 'platform-mvp-hero-test.png');
+    fs.writeFileSync(file, Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+      0x89, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e,
+      0x44, 0xae, 0x42, 0x60, 0x82
+    ]));
+
+    let res = await agent.post('/admin/hero-images')
+      .field('_csrf', csrf)
+      .field('title_zh', '中文 Hero 标题')
+      .field('subtitle_zh', '中文 Hero 文字')
+      .field('title_ja', '日本語 Hero タイトル')
+      .field('subtitle_ja', '日本語 Hero テキスト')
+      .field('title_en', 'English Hero Title')
+      .field('subtitle_en', 'English Hero Copy')
+      .field('note', '内部备注')
+      .attach('heroImage', file);
+    assert.equal(res.status, 302);
+
+    const db = require('../lib/db');
+    let data = db.read();
+    const img = data.siteSettings.heroImages.find((x) => x.titleTexts && x.titleTexts.zh === '中文 Hero 标题');
+    assert.ok(img);
+    assert.equal(img.subtitleTexts.ja, '日本語 Hero テキスト');
+    assert.equal(img.note, '内部备注');
+
+    res = await request(app).get('/').set('Cookie', 'lang=ja');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('日本語 Hero タイトル'));
+    assert.ok(res.text.includes('日本語 Hero テキスト'));
+
+    res = await agent.post('/admin/hero-images/' + img.id + '/edit').type('form')
+      .send({
+        _csrf: csrf,
+        title_zh: '中文 Hero 标题修订',
+        subtitle_zh: '中文 Hero 文字修订',
+        title_ja: '日本語 Hero タイトル',
+        subtitle_ja: '日本語 Hero テキスト',
+        title_en: 'English Hero Title',
+        subtitle_en: 'English Hero Copy',
+        note: '内部备注修订'
+      });
+    assert.equal(res.status, 302);
+
+    data = db.read();
+    const updated = data.siteSettings.heroImages.find((x) => x.id === img.id);
+    assert.equal(updated.titleTexts.zh, '中文 Hero 标题修订');
+    assert.equal(updated.note, '内部备注修订');
+    try { fs.unlinkSync(file); } catch (_) {}
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+// 11. 用户端专区 / 邀请 / 作者申请
 // ════════════════════════════════════════════════════════════════
 describe('用户端专区与创作者入口', () => {
   it('有声书区、短视频区和章节切换入口可访问', async () => {

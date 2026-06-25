@@ -669,6 +669,12 @@ pre { max-width: 100%; overflow: auto; }
   font-size: 13px;
 }
 .check-grid input { width: auto; }
+.hero-upload-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(280px, 1.2fr);
+  gap: 16px;
+  align-items: start;
+}
 
 /* ─── Safe Area Insets ───────────────────────────────────────────── */
 @supports (padding: max(0px)) {
@@ -730,6 +736,7 @@ pre { max-width: 100%; overflow: auto; }
     white-space: nowrap;
   }
   .EasyMDEContainer .CodeMirror { min-height: 320px; font-size: 14px; }
+  .hero-upload-grid { grid-template-columns: 1fr; }
   table { display: block; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
   th, td { padding: 8px 10px; }
   footer.foot { margin-top: 36px; }

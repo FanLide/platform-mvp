@@ -14,9 +14,9 @@
 <% } %>
 <% if (error) { %><div class="err"><%= error %></div><% } %>
 
-<!-- ── 文本配置 ── -->
+<!-- ── 显示配置 ── -->
 <div class="panel" style="margin-bottom:28px">
-  <h2 style="margin-top:0;font-size:16px;color:var(--muted);margin-bottom:20px">文本配置</h2>
+  <h2 style="margin-top:0;font-size:16px;color:var(--muted);margin-bottom:20px">显示配置</h2>
   <form method="post" action="/admin/hero-text">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
@@ -58,21 +58,7 @@
       </div>
     </div>
 
-    <!-- 自定义文本 -->
-    <div style="margin-bottom:14px">
-      <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px">
-        自定义标题 <span style="color:var(--faint)">（留空则使用系统默认）</span>
-      </label>
-      <input type="text" name="customTitle" value="<%= settings.heroText.customTitle || '' %>" placeholder="小说 · 有声 · 短剧，一处收藏" maxlength="120">
-    </div>
-    <div style="margin-bottom:20px">
-      <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px">
-        自定义副标题 <span style="color:var(--faint)">（留空则使用系统默认）</span>
-      </label>
-      <textarea name="customSubtitle" rows="2" maxlength="300" placeholder="在这里找到你的故事…"><%= settings.heroText.customSubtitle || '' %></textarea>
-    </div>
-
-    <button class="btn primary">保存文本配置</button>
+    <button class="btn primary">保存显示配置</button>
   </form>
 </div>
 
@@ -82,17 +68,27 @@
   <p class="muted" style="font-size:13px;margin-bottom:16px">建议尺寸：1920×900px 以上，16:9 或 3:1 横幅，JPG/PNG/WebP。多张图片将自动轮播。</p>
   <form method="post" action="/admin/hero-images" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <div class="row" style="align-items:flex-end;gap:12px;flex-wrap:wrap">
-      <div style="flex:1;min-width:200px">
+    <div class="hero-upload-grid">
+      <div>
         <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px">图片文件</label>
         <input type="file" name="heroImage" accept="image/*" required style="width:100%">
+        <label style="font-size:13px;color:var(--muted);display:block;margin:14px 0 6px">内部备注（可选，用户不可见）</label>
+        <input type="text" name="note" placeholder="例：秋夜书灯 / Campaign A" maxlength="200">
       </div>
-      <div style="flex:1;min-width:200px">
-        <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px">图片描述（alt，可选）</label>
-        <input type="text" name="alt" placeholder="例：秋夜书灯">
+      <div>
+        <div style="display:grid;grid-template-columns:1fr;gap:10px">
+          <% [{k:'zh',n:'中文'},{k:'ja',n:'日本語'},{k:'en',n:'English'}].forEach(function(l){ %>
+            <div>
+              <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:6px"><%= l.n %> 标题</label>
+              <input type="text" name="title_<%= l.k %>" maxlength="120" placeholder="<%= l.n %> Hero 标题">
+              <label style="font-size:13px;color:var(--muted);display:block;margin:8px 0 6px"><%= l.n %> 文字</label>
+              <textarea name="subtitle_<%= l.k %>" rows="2" maxlength="300" placeholder="<%= l.n %> Hero 说明文字"></textarea>
+            </div>
+          <% }) %>
+        </div>
       </div>
-      <button class="btn primary sm">上传</button>
     </div>
+    <button class="btn primary sm" style="margin-top:14px">上传</button>
   </form>
 </div>
 
@@ -114,7 +110,18 @@
           <span style="position:absolute;top:10px;right:10px;background:rgba(14,12,11,0.7);color:var(--muted);font-size:11px;padding:2px 8px;border-radius:99px">#<%= idx + 1 %></span>
         </div>
         <div style="padding:12px 14px">
-          <div style="font-size:13px;color:var(--muted);margin-bottom:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><%= img.alt || '（无描述）' %></div>
+          <form method="post" action="/admin/hero-images/<%= img.id %>/edit" style="margin-bottom:12px">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <% [{k:'zh',n:'中文'},{k:'ja',n:'日本語'},{k:'en',n:'English'}].forEach(function(l){ %>
+              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px"><%= l.n %> 标题</label>
+              <input type="text" name="title_<%= l.k %>" value="<%= (img.titleTexts && img.titleTexts[l.k]) || '' %>" maxlength="120" style="margin-bottom:8px">
+              <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px"><%= l.n %> 文字</label>
+              <textarea name="subtitle_<%= l.k %>" rows="2" maxlength="300" style="margin-bottom:8px"><%= (img.subtitleTexts && img.subtitleTexts[l.k]) || '' %></textarea>
+            <% }) %>
+            <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px">内部备注（可选，用户不可见）</label>
+            <input type="text" name="note" value="<%= img.note || '' %>" maxlength="200" style="margin-bottom:10px">
+            <button class="btn sm" style="width:100%">保存此图文案</button>
+          </form>
           <div class="row" style="gap:8px;margin:0">
             <% if (idx !== settings.heroImageIndex) { %>
               <form method="post" action="/admin/hero-images/active" style="flex:1">

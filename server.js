@@ -144,6 +144,26 @@ function textBodyFromRequest(body, fallbackLang) {
   }
   return texts;
 }
+
+function localizedTextMapFromBody(body, prefix, maxLen) {
+  const out = {};
+  CONTENT_LANGS.forEach((lang) => {
+    out[lang] = String(body[`${prefix}_${lang}`] || '').trim().slice(0, maxLen);
+  });
+  return out;
+}
+
+function pickLocalizedText(texts, lang) {
+  const map = texts || {};
+  return map[lang] || map.zh || map.ja || map.en || '';
+}
+
+function heroSlideTexts(images, lang) {
+  return (images || []).map((img) => ({
+    title: pickLocalizedText(img.titleTexts, lang),
+    subtitle: pickLocalizedText(img.subtitleTexts, lang),
+  }));
+}
 function primaryTextFromMap(texts, fallbackLang) {
   const lang = CONTENT_LANGS.includes(fallbackLang) ? fallbackLang : 'ja';
   return texts[lang] || texts.ja || texts.zh || texts.en || '';
@@ -486,7 +506,7 @@ app.get('/', (req, res) => {
   const heroImages = d.siteSettings.heroImages || [];
   const heroImageIndex = d.siteSettings.heroImageIndex || 0;
   const heroText = d.siteSettings.heroText || { showTitle: true, showSubtitle: true, showButtons: true, align: 'left', customTitle: '', customSubtitle: '' };
-  res.render('index', { works: list, audiobooks, shorts, heroImages, heroImageIndex, heroText });
+  res.render('index', { works: list, audiobooks, shorts, heroImages, heroImageIndex, heroText, heroSlideTexts: heroSlideTexts(heroImages, res.locals.lang) });
 });
 
 app.get('/audiobooks', (req, res) => {
@@ -1477,8 +1497,8 @@ app.post('/admin/hero-text', auth.requireAdmin, csrf.protect, (req, res) => {
     showSubtitle: req.body.showSubtitle === '1',
     showButtons:  req.body.showButtons  === '1',
     align:        ['left','center','right'].includes(req.body.align) ? req.body.align : 'left',
-    customTitle:    (req.body.customTitle    || '').slice(0, 120),
-    customSubtitle: (req.body.customSubtitle || '').slice(0, 300),
+    customTitle:    d.siteSettings.heroText && d.siteSettings.heroText.customTitle || '',
+    customSubtitle: d.siteSettings.heroText && d.siteSettings.heroText.customSubtitle || '',
   };
   db.write(d);
   res.redirect('/admin/hero-images?msg=text_saved');
@@ -1487,10 +1507,35 @@ app.post('/admin/hero-images', auth.requireAdmin, upload.single('heroImage'), cs
   const d = db.read();
   if (!req.file) return res.render('admin/hero-images', { settings: d.siteSettings, error: '请选择图片文件', msg: null, noindex: true });
   const finalUrl = req.file.url || req.body.assetUrl || `/uploads/${req.file.filename}`;
-  d.siteSettings.heroImages.push({ id: db.id(), url: finalUrl, alt: req.body.alt || '', createdAt: Date.now() });
-  logAudit(d, req, 'hero.image.add', 'siteSettings', 'hero', req.body.alt || '', finalUrl);
+  const titleTexts = localizedTextMapFromBody(req.body, 'title', 120);
+  const subtitleTexts = localizedTextMapFromBody(req.body, 'subtitle', 300);
+  const note = (req.body.note || '').trim().slice(0, 200);
+  d.siteSettings.heroImages.push({
+    id: db.id(),
+    url: finalUrl,
+    titleTexts,
+    subtitleTexts,
+    note,
+    alt: pickLocalizedText(titleTexts, 'zh') || note,
+    createdAt: Date.now()
+  });
+  logAudit(d, req, 'hero.image.add', 'siteSettings', 'hero', pickLocalizedText(titleTexts, 'zh') || note, finalUrl);
   db.write(d);
   res.redirect('/admin/hero-images?msg=uploaded');
+});
+app.post('/admin/hero-images/:id/edit', auth.requireAdmin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const img = d.siteSettings.heroImages.find((x) => x.id === req.params.id);
+  if (img) {
+    img.titleTexts = localizedTextMapFromBody(req.body, 'title', 120);
+    img.subtitleTexts = localizedTextMapFromBody(req.body, 'subtitle', 300);
+    img.note = (req.body.note || '').trim().slice(0, 200);
+    img.alt = pickLocalizedText(img.titleTexts, 'zh') || img.note || '';
+    img.updatedAt = Date.now();
+    logAudit(d, req, 'hero.image.update', 'siteSettings', 'hero', img.alt || img.id, img.url);
+    db.write(d);
+  }
+  res.redirect('/admin/hero-images?msg=saved');
 });
 app.post('/admin/hero-images/active', auth.requireAdmin, csrf.protect, (req, res) => {
   const d = db.read();

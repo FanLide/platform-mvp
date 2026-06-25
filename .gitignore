@@ -4,6 +4,7 @@
 node_modules/
 data/db.json
 data/backups/
+data/uploads/
 *.bak-*
 public/uploads/*
 !public/uploads/.gitkeep

@@ -9,6 +9,7 @@ var _coverGrads = [
   'linear-gradient(145deg,#28181E,#1E2030)',
 ];
 function _coverGrad(s){ var h=0; for(var i=0;i<(s||'').length;i++) h=(h*31+s.charCodeAt(i))>>>0; return _coverGrads[h%_coverGrads.length]; }
+var _heroCurrent = heroSlideTexts && heroSlideTexts[heroImageIndex] ? heroSlideTexts[heroImageIndex] : {};
 %>
 
 <div class="hero-band" id="heroBand">
@@ -26,10 +27,10 @@ function _coverGrad(s){ var h=0; for(var i=0;i<(s||'').length;i++) h=(h*31+s.cha
   <div class="hero-inner hero-align-<%= heroText.align %>">
     <% if (heroText.showTitle) { %>
       <div class="hero-eyebrow">本周精选</div>
-      <h1 class="hero-title"><%= heroText.customTitle || t('index_title') %></h1>
+      <h1 class="hero-title" data-hero-title><%= _heroCurrent.title || heroText.customTitle || t('index_title') %></h1>
     <% } %>
     <% if (heroText.showSubtitle) { %>
-      <p class="hero-sub muted"><%= heroText.customSubtitle || t('index_subtitle') %></p>
+      <p class="hero-sub muted" data-hero-subtitle><%= _heroCurrent.subtitle || heroText.customSubtitle || t('index_subtitle') %></p>
     <% } %>
     <% if (heroText.showButtons) { %>
       <div class="row hero-actions">
@@ -64,6 +65,17 @@ function _coverGrad(s){ var h=0; for(var i=0;i<(s||'').length;i++) h=(h*31+s.cha
   var cur = <%= heroImageIndex %>;
   var total = slides.length;
   var timer;
+  var copy = <%- JSON.stringify(heroSlideTexts || []).replace(/</g, '\\u003c') %>;
+  var fallbackTitle = <%- JSON.stringify(heroText.customTitle || t('index_title')).replace(/</g, '\\u003c') %>;
+  var fallbackSubtitle = <%- JSON.stringify(heroText.customSubtitle || t('index_subtitle')).replace(/</g, '\\u003c') %>;
+  var titleEl = band.querySelector('[data-hero-title]');
+  var subtitleEl = band.querySelector('[data-hero-subtitle]');
+
+  function syncCopy() {
+    var item = copy[cur] || {};
+    if (titleEl) titleEl.textContent = item.title || fallbackTitle;
+    if (subtitleEl) subtitleEl.textContent = item.subtitle || fallbackSubtitle;
+  }
 
   function go(n) {
     slides[cur].classList.remove('active');
@@ -71,6 +83,7 @@ function _coverGrad(s){ var h=0; for(var i=0;i<(s||'').length;i++) h=(h*31+s.cha
     cur = (n + total) % total;
     slides[cur].classList.add('active');
     if (dots[cur]) dots[cur].classList.add('active');
+    syncCopy();
     resetTimer();
   }
 
