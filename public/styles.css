@@ -47,6 +47,81 @@ img, video, audio { max-width: 100%; }
 /* ─── Layout ────────────────────────────────────────────────────── */
 .container { max-width: 980px; margin: 0 auto; padding: 0 18px; }
 
+/* ─── Hero ───────────────────────────────────────────────────────── */
+.hero-band {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  min-height: clamp(480px, 72vh, 780px);
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 40px;
+  background-image:
+    radial-gradient(120% 140% at 80% 0%, rgba(155,58,94,0.22), transparent 55%),
+    radial-gradient(100% 120% at 10% 30%, rgba(200,146,42,0.16), transparent 50%),
+    repeating-linear-gradient(0deg, transparent, transparent 31px, rgba(53,45,36,0.5) 32px);
+}
+.hero-inner {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: clamp(48px, 8vw, 96px) clamp(24px, 6vw, 80px);
+}
+.hero-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 14px;
+}
+.hero-title {
+  font-family: Georgia, 'Hiragino Mincho ProN', serif;
+  font-weight: normal;
+  font-size: clamp(28px, 4vw, 56px);
+  line-height: 1.15;
+  max-width: 640px;
+  margin: 0 0 18px;
+}
+.hero-sub {
+  font-size: clamp(15px, 1.6vw, 18px);
+  line-height: 1.75;
+  max-width: 500px;
+  margin-bottom: clamp(24px, 4vw, 40px);
+}
+.hero-actions { margin: 0; flex-wrap: wrap; gap: 12px; }
+.hero-cta { padding: clamp(10px, 1.5vw, 14px) clamp(20px, 3vw, 32px); font-size: clamp(14px, 1.2vw, 16px); }
+
+/* 平板 768–1024 */
+@media (max-width: 1024px) {
+  .hero-band { min-height: clamp(400px, 60vh, 600px); }
+  .hero-title { max-width: 520px; }
+}
+
+/* 手机 ≤ 760px */
+@media (max-width: 760px) {
+  .hero-band { min-height: auto; padding: 0; }
+  .hero-inner { padding: 56px 20px 48px; }
+  .hero-title { font-size: clamp(26px, 7vw, 36px); max-width: 100%; }
+  .hero-sub { font-size: 15px; max-width: 100%; margin-bottom: 28px; }
+  .hero-actions { gap: 10px; }
+  .hero-cta { padding: 12px 24px; font-size: 15px; width: 100%; text-align: center; }
+}
+
+/* 小手机 ≤ 420px */
+@media (max-width: 420px) {
+  .hero-inner { padding: 44px 16px 40px; }
+  .hero-title { font-size: 26px; }
+  .hero-sub { font-size: 14px; }
+}
+
+/* 大屏 ≥ 1600px（24寸以上）*/
+@media (min-width: 1600px) {
+  .hero-band { min-height: clamp(600px, 65vh, 900px); }
+  .hero-title { font-size: clamp(52px, 3.5vw, 72px); max-width: 800px; }
+  .hero-sub { font-size: clamp(18px, 1.2vw, 22px); max-width: 600px; }
+}
+
 /* ─── Nav ───────────────────────────────────────────────────────── */
 header.nav {
   position: sticky;
