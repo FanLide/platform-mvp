@@ -211,6 +211,25 @@ img, video, audio { max-width: 100%; }
   .hero-sub { font-size: clamp(18px, 1.2vw, 22px); max-width: 600px; }
 }
 
+/* ─── Profile / Settings 两栏布局 ───────────────────────────────── */
+.profile-layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 24px;
+  align-items: start;
+  margin-top: 24px;
+  max-width: 900px;
+}
+.profile-sidebar { display: flex; flex-direction: column; gap: 16px; }
+.profile-main    { display: flex; flex-direction: column; gap: 20px; }
+@media (max-width: 1024px) {
+  .profile-layout { grid-template-columns: 220px 1fr; gap: 16px; }
+}
+@media (max-width: 760px) {
+  .profile-layout { grid-template-columns: 1fr; }
+  .profile-sidebar { gap: 12px; }
+}
+
 /* ─── Nav ───────────────────────────────────────────────────────── */
 header.nav {
   position: sticky;
