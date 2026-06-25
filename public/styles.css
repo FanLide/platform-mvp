@@ -234,11 +234,11 @@ img, video, audio { max-width: 100%; }
 header.nav {
   position: sticky;
   top: 0;
-  background: rgba(14, 12, 11, 0.88);
+  background: rgba(14, 12, 11, 0.96);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
-  z-index: 10;
+  z-index: 200;
 }
 .nav-in {
   display: flex;
@@ -281,8 +281,8 @@ header.nav {
   display: none;
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.55);
-  z-index: 80;
+  background: rgba(0,0,0,0.72);
+  z-index: 300;
 }
 .nav-drawer {
   position: fixed;
@@ -292,9 +292,9 @@ header.nav {
   width: min(320px, 86vw);
   transform: translateX(100%);
   transition: transform 0.18s ease;
-  background: var(--panel);
+  background: #1A1612;
   border-left: 1px solid var(--line);
-  z-index: 90;
+  z-index: 310;
   padding: 18px;
   display: flex;
   flex-direction: column;
@@ -308,6 +308,12 @@ header.nav {
   margin-bottom: 8px;
   color: var(--text);
   font-weight: 700;
+}
+.nav-drawer a.link {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #211B15;
 }
 .drawer-lang { display: flex; gap: 6px; margin-top: 12px; }
 body.drawer-open { overflow: hidden; }
