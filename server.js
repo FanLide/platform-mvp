@@ -662,7 +662,17 @@ app.post('/forgot-password', csrf.protect, (req, res) => {
     notify.sendMail(d, db, {
       to: u.email,
       subject: '密码重置 / パスワード再設定',
-      body: `请在 1 小时内打开以下链接重置密码：\n${resetUrl}\n\nこのリンクは1時間有効です。\n${resetUrl}`
+      body: `请在 1 小时内打开以下链接重置密码：\n${resetUrl}\n\nこのリンクは1時間有効です。\n${resetUrl}`,
+      html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#1A1612;color:#EDE8E0;border-radius:12px">
+  <h2 style="color:#C8922A;font-weight:normal;margin-top:0">密码重置 / パスワード再設定</h2>
+  <p style="color:#8A8278">请在 <strong style="color:#EDE8E0">1 小时</strong>内点击下方按钮重置密码。</p>
+  <p style="text-align:center;margin:32px 0">
+    <a href="${resetUrl}" style="display:inline-block;padding:13px 32px;background:linear-gradient(135deg,#C8922A,#A0711A);color:#0E0C0B;font-weight:600;border-radius:8px;text-decoration:none;font-size:16px">重置密码</a>
+  </p>
+  <p style="color:#4A433B;font-size:13px">如果无法点击按钮，请复制以下链接到浏览器：<br>${resetUrl}</p>
+  <hr style="border:none;border-top:1px solid #352D24;margin:24px 0">
+  <p style="color:#4A433B;font-size:12px">如果你没有申请重置密码，请忽略此邮件。</p>
+</div>`
     });
   }
   db.write(d);
@@ -683,7 +693,16 @@ app.post('/reset-password/:token', csrf.protect, (req, res) => {
   if (!u) return res.render('reset-password', { token: req.params.token, valid: false, error: '账号不存在。', noindex: true });
   u.passHash = auth.hashPassword(password);
   token.usedAt = Date.now();
-  notify.sendMail(d, db, { to: u.email, subject: '密码已重置', body: '你的密码已成功重置。如果不是本人操作，请尽快联系管理员。' });
+  notify.sendMail(d, db, {
+    to: u.email,
+    subject: '密码已重置 / パスワードが変更されました',
+    body: '你的密码已成功重置。如果不是本人操作，请尽快联系管理员。',
+    html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#1A1612;color:#EDE8E0;border-radius:12px">
+  <h2 style="color:#C8922A;font-weight:normal;margin-top:0">密码已重置</h2>
+  <p>你的账号密码已成功更新。</p>
+  <p style="color:#8A8278;font-size:13px">如果这不是本人操作，请立即<a href="${BASE_URL}/forgot-password" style="color:#C8922A">重置密码</a>或联系管理员。</p>
+</div>`
+  });
   db.write(d);
   res.redirect('/login');
 });
