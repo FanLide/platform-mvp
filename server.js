@@ -278,8 +278,79 @@ function sendEmailVerification(d, user) {
     to: user.email,
     subject: '请验证邮箱 / メールアドレス確認',
     body: `请在 24 小时内打开以下链接完成邮箱验证：\n${verifyUrl}\n\nこのリンクは24時間有効です。\n${verifyUrl}`,
-    html: `<p>请在 24 小时内打开以下链接完成邮箱验证：</p><p><a href="${verifyUrl}">${verifyUrl}</a></p><p>このリンクは24時間有効です。</p>`
+    html: emailTemplate({
+      title: '请验证邮箱 / メールアドレス確認',
+      intro: '请在 24 小时内点击下方按钮完成邮箱验证。',
+      buttonText: '验证邮箱',
+      buttonUrl: verifyUrl,
+      details: `如果按钮无法打开，请复制以下链接到浏览器：\n${verifyUrl}`,
+      footer: '如果你没有注册账号，请忽略此邮件。'
+    })
   });
+}
+function emailTemplate({ title, intro, buttonText, buttonUrl, details, footer }) {
+  const detailHtml = String(details || '')
+    .split('\n')
+    .map((line) => line ? line : '&nbsp;')
+    .join('<br>');
+  return `<!doctype html>
+<html lang="zh" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="x-apple-disable-message-reformatting">
+  <title>${title}</title>
+  <style>
+    body, html { margin:0!important; padding:0!important; width:100%!important; background:#F5EFE6!important; }
+    table { border-collapse:collapse; mso-table-lspace:0; mso-table-rspace:0; }
+    img { border:0; max-width:100%; }
+    @media only screen and (max-width:640px) {
+      .email-card { border-radius:0!important; }
+      .email-pad  { padding:28px 20px 24px!important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background:#F5EFE6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,'Hiragino Sans GB','Microsoft YaHei',sans-serif;">
+  <!--[if mso]><table role="presentation" width="100%" style="background:#F5EFE6;"><tr><td><![endif]-->
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
+         style="width:100%;min-width:100%;background:#F5EFE6;padding:36px 0;">
+    <tr>
+      <td align="center" style="padding:0 16px;">
+        <table role="presentation" class="email-card" width="640" cellspacing="0" cellpadding="0"
+               style="width:100%;max-width:640px;background:#1A1612;border-radius:14px;overflow:hidden;">
+          <!-- header accent bar -->
+          <tr>
+            <td style="height:4px;background:linear-gradient(90deg,#C8922A,#E8B84B);font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <!-- body -->
+          <tr>
+            <td class="email-pad" style="padding:36px 40px 36px;">
+              <p style="margin:0 0 20px;color:#7A6E64;font-size:13px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;">物語ライブラリ</p>
+              <h1 style="margin:0 0 20px;color:#D6A033;font-size:24px;line-height:1.35;font-weight:700;">${title}</h1>
+              <p style="margin:0 0 30px;color:#BEB4A8;font-size:15px;line-height:1.8;">${intro}</p>
+              ${buttonUrl ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 30px;">
+                <tr>
+                  <td bgcolor="#C8922A" style="border-radius:9px;">
+                    <a href="${buttonUrl}" style="display:inline-block;padding:14px 36px;color:#14100D;text-decoration:none;font-size:15px;font-weight:700;line-height:1.2;">${buttonText}</a>
+                  </td>
+                </tr>
+              </table>` : ''}
+              ${details ? `<p style="margin:0;color:#83796F;font-size:13px;line-height:1.75;word-break:break-word;overflow-wrap:anywhere;">${detailHtml}</p>` : ''}
+              ${footer ? `<div style="height:1px;background:#2E2720;margin:30px 0;"></div>
+              <p style="margin:0;color:#5C534A;font-size:12px;line-height:1.75;">${footer}</p>` : ''}
+            </td>
+          </tr>
+        </table>
+        <!-- bottom margin -->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+          <tr><td style="height:24px;"></td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <!--[if mso]></td></tr></table><![endif]-->
+</body>
+</html>`;
 }
 function removeUploadedFile(url) {
   if (mediaStorage.keyFromUrl(url)) {
@@ -682,16 +753,14 @@ app.post('/forgot-password', csrf.protect, (req, res) => {
       to: u.email,
       subject: '密码重置 / パスワード再設定',
       body: `请在 1 小时内打开以下链接重置密码：\n${resetUrl}\n\nこのリンクは1時間有効です。\n${resetUrl}`,
-      html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#1A1612;color:#EDE8E0;border-radius:12px">
-  <h2 style="color:#C8922A;font-weight:normal;margin-top:0">密码重置 / パスワード再設定</h2>
-  <p style="color:#8A8278">请在 <strong style="color:#EDE8E0">1 小时</strong>内点击下方按钮重置密码。</p>
-  <p style="text-align:center;margin:32px 0">
-    <a href="${resetUrl}" style="display:inline-block;padding:13px 32px;background:linear-gradient(135deg,#C8922A,#A0711A);color:#0E0C0B;font-weight:600;border-radius:8px;text-decoration:none;font-size:16px">重置密码</a>
-  </p>
-  <p style="color:#4A433B;font-size:13px">如果无法点击按钮，请复制以下链接到浏览器：<br>${resetUrl}</p>
-  <hr style="border:none;border-top:1px solid #352D24;margin:24px 0">
-  <p style="color:#4A433B;font-size:12px">如果你没有申请重置密码，请忽略此邮件。</p>
-</div>`
+      html: emailTemplate({
+        title: '密码重置 / パスワード再設定',
+        intro: '请在 1 小时内点击下方按钮重置密码。',
+        buttonText: '重置密码',
+        buttonUrl: resetUrl,
+        details: `如果按钮无法打开，请复制以下链接到浏览器：\n${resetUrl}`,
+        footer: '如果你没有申请重置密码，请忽略此邮件。'
+      })
     });
   }
   db.write(d);
@@ -716,11 +785,14 @@ app.post('/reset-password/:token', csrf.protect, (req, res) => {
     to: u.email,
     subject: '密码已重置 / パスワードが変更されました',
     body: '你的密码已成功重置。如果不是本人操作，请尽快联系管理员。',
-    html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:32px 24px;background:#1A1612;color:#EDE8E0;border-radius:12px">
-  <h2 style="color:#C8922A;font-weight:normal;margin-top:0">密码已重置</h2>
-  <p>你的账号密码已成功更新。</p>
-  <p style="color:#8A8278;font-size:13px">如果这不是本人操作，请立即<a href="${BASE_URL}/forgot-password" style="color:#C8922A">重置密码</a>或联系管理员。</p>
-</div>`
+    html: emailTemplate({
+      title: '密码已重置 / パスワードが変更されました',
+      intro: '你的账号密码已成功更新。',
+      buttonText: '重新设置密码',
+      buttonUrl: BASE_URL + '/forgot-password',
+      details: '',
+      footer: '如果这不是本人操作，请立即重新设置密码或联系管理员。'
+    })
   });
   db.write(d);
   res.redirect('/login');
