@@ -13,9 +13,12 @@
 <% if (!access.allowed) { %>
   <div class="paywall" style="border:1px dashed var(--gold-dim)">
     <% if (access.reason === 'login') { %>
-      <div style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--warn);margin-bottom:12px;">付费章节</div>
       <h2 style="border:none;justify-content:center;font-family:Georgia,serif">🔒 <%= t('login_required_title') %></h2>
       <a class="btn primary" href="/login?next=/chapter/<%= ch.id %>" style="padding:13px 28px;font-size:16px"><%= t('btn_login_read') %></a>
+    <% } else if (access.reason === 'verify') { %>
+      <h2 style="border:none;font-family:Georgia,serif">✉ 请先验证邮箱</h2>
+      <p class="muted">验证邮箱后即可阅读此章节。</p>
+      <a class="btn primary" href="/verify-email-sent?next=/chapter/<%= ch.id %>" style="padding:13px 28px;font-size:16px">重新发送验证邮件</a>
     <% } else { %>
       <div style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--warn);margin-bottom:12px;">付费章节</div>
       <h2 style="border:none;font-family:Georgia,serif">🔒 <%= t('member_only_title') %></h2>

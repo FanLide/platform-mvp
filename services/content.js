@@ -136,12 +136,18 @@ function ratingSummary(workId) {
 
 // ---------- 访问判定 ----------
 
-/** 返回 {allowed, reason?}；reason 为 'login' | 'paid' */
+/** 返回 {allowed, reason?}；reason 为 'login' | 'verify' | 'paid' */
 function canAccess(chapter, user) {
   if (chapter.access === 'FREE') return { allowed: true };
-  if (chapter.access === 'LOGIN') return user ? { allowed: true } : { allowed: false, reason: 'login' };
+  if (chapter.access === 'LOGIN') {
+    if (!user) return { allowed: false, reason: 'login' };
+    if (!user.emailVerified) return { allowed: false, reason: 'verify' };
+    return { allowed: true };
+  }
   if (chapter.access === 'PAID') {
-    if (user && (user.role === 'admin' || user.member)) return { allowed: true };
+    if (!user) return { allowed: false, reason: 'login' };
+    if (!user.emailVerified) return { allowed: false, reason: 'verify' };
+    if (user.role === 'admin' || user.member) return { allowed: true };
     return { allowed: false, reason: 'paid' };
   }
   return { allowed: true };

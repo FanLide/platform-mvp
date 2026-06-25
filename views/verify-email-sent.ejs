@@ -1,12 +1,16 @@
 <%- include('partials/header', { pageTitle: '邮箱验证 · 物語ライブラリ', noindex: true }) %>
 
-<div class="paywall" style="margin-top:40px">
-  <h1 style="border:none">请验证邮箱</h1>
-  <p class="muted">验证链接已发送。内测阶段如果没有配置邮件服务，可在后台通知日志里查看验证链接。</p>
-  <p style="margin-top:18px">
-    <a class="btn primary" href="<%= next %>">继续浏览</a>
-    <a class="btn ghost" href="/profile">查看个人资料</a>
-  </p>
+<div style="min-height:60vh;display:flex;align-items:center;justify-content:center">
+  <div style="max-width:480px;width:100%;text-align:center;padding:48px 24px">
+    <div style="width:56px;height:56px;border-radius:50%;background:rgba(200,146,42,0.12);border:1px solid rgba(200,146,42,0.3);display:flex;align-items:center;justify-content:center;margin:0 auto 24px;font-size:24px">✉</div>
+    <h1 style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:28px;margin:0 0 12px">请验证邮箱</h1>
+    <p class="muted" style="font-size:15px;line-height:1.75;margin-bottom:8px">验证邮件已发送，请检查收件箱并点击链接完成验证。</p>
+    <p class="muted" style="font-size:13px;margin-bottom:32px">没收到？检查垃圾邮件，或前往个人资料页重新发送。</p>
+    <div class="row" style="justify-content:center;gap:12px">
+      <a class="btn primary" href="<%= next %>">继续浏览</a>
+      <a class="btn ghost" href="/profile">个人资料</a>
+    </div>
+  </div>
 </div>
 
 <%- include('partials/footer') %>

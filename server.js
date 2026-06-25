@@ -1,3 +1,4 @@
+if (process.env.NODE_ENV !== 'production') require('dotenv').config();
 const path = require('path');
 const fs = require('fs');
 const express = require('express');
@@ -831,7 +832,7 @@ app.post('/creator/apply', auth.requireLogin, csrf.protect, (req, res) => {
 });
 
 // ---------- 书架 ----------
-app.get('/library', auth.requireLogin, (req, res) => {
+app.get('/library', auth.requireVerified, (req, res) => {
   const d = db.read();
   const items = d.library.filter((l) => l.userId === req.user.id)
     .map((l) => {
@@ -844,7 +845,7 @@ app.get('/library', auth.requireLogin, (req, res) => {
 });
 
 // ---------- 阅读历史 ----------
-app.get('/history', auth.requireLogin, (req, res) => {
+app.get('/history', auth.requireVerified, (req, res) => {
   const d = db.read();
   const userProgress = d.progress
     .filter((p) => p.userId === req.user.id)
