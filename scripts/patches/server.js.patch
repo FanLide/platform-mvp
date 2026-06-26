@@ -1,0 +1,19 @@
+--- a/server.js
++++ b/server.js
+@@ -2263,7 +2263,7 @@ app.post('/admin/work/:id/edit', auth.requireAdmin, upload.single('cover'), csr
+   if (!work) return res.status(404).send('作品不存在');
+-  const { title, slug, genre, synopsis, status } = req.body;
++  const { title, slug, genre, synopsis, status, authorId, authorName } = req.body;
+   const trimSlug = (slug || '').trim();
+   if (!title || !trimSlug) return res.render('admin/work-edit', { work, error: '标题和 slug 必填' });
+   if (!/^[a-z0-9][a-z0-9\-_]*$/.test(trimSlug)) return res.render('admin/work-edit', { work, error: 'slug 只能含小写字母、数字、连字符' });
+@@ -2276,6 +2276,9 @@ app.post('/admin/work/:id/edit', auth.requireAdmin, upload.single('cover'), csr
+   if (['novel', 'video'].includes(req.body.type)) work.type = req.body.type;
+   if (['zh', 'ja', 'en'].includes(req.body.lang)) work.lang = req.body.lang;
++  // authorId / authorName: only overwrite when non-empty, so leaving the field blank
++  // preserves the existing value (intentional — both form values default to '' on empty input).
++  if (typeof authorId === 'string' && authorId.trim().length > 0) work.authorId = authorId.trim();
++  if (typeof authorName === 'string' && authorName.length > 0) work.authorName = authorName;
+   if (req.file) {
+     work.cover = req.file.url || mediaStorage.localUrl(req.file);
+     addAsset(d, req.file, `${work.title} 封面`, 'work', work.id);

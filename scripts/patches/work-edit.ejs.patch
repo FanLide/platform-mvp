@@ -1,0 +1,13 @@
+--- a/views/admin/work-edit.ejs
++++ b/views/admin/work-edit.ejs
+@@ -10,6 +10,10 @@
+     <option value="video" <%= work.type==='video'?'selected':'' %>>视频（独立视频作品）</option>
+   </select>
+   <label>题材</label><input name="genre" value="<%= work.genre || '' %>" placeholder="歴史・タイムスリップ" />
++  <label>作者 ID（user.id）</label>
++  <input name="authorId" value="<%= work.authorId || '' %>" placeholder="14 字符 base36；留空保留原值" />
++  <label>作者名（显示）</label>
++  <input name="authorName" value="<%= work.authorName || '' %>" placeholder="留空保留原值" />
+   <label>内容语言</label>
+   <select name="lang">
+     <option value="ja" <%= (work.lang||'ja')==='ja'?'selected':'' %>>日本語（日语）</option>

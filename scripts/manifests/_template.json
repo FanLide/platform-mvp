@@ -1,0 +1,59 @@
+{
+  "_comment": "seed-story manifest 模板 — 复制本文件重命名为 <slug>.json 再填字段。带 _comment 前缀的字段在脚本里会被忽略。",
+  "_comment_sources": "chapters.sources 是按语言组织的源目录映射。zh 是源、ja/en 是翻译输出。每个语言可以独立配置 dir/filePattern/h1Regex。",
+  "_comment_filename_role": "filename 仅用于匹配文件本身；章号 + 标题永远以 H1 解析为准（文件名编号经常错位）",
+
+  "work": {
+    "id": "w_<slug>",
+    "slug": "<slug>",
+    "title": "作品标题（主语言对应 work.lang）",
+    "type": "novel",
+    "lang": "ja",
+    "genre": "题材标签",
+    "synopsis": "1 段 80-150 字的剧情简介，列表卡片和详情页都用。",
+    "cover": "",
+    "status": "serializing",
+    "authorEmail": "作者注册邮箱（脚本会查 /admin/users 拿 id）",
+    "authorName": "显示用作者名（昵称/笔名）"
+  },
+
+  "cleanup": {
+    "deleteAllOldChapters": true,
+    "_comment": "true = 灌前先 DELETE work 下所有 chapter。脚本按 /admin 面板按 work 解析，不再依赖 id 前缀"
+  },
+
+  "access": {
+    "rule": "first_n_free",
+    "n": 3,
+    "free": "FREE",
+    "rest": "LOGIN",
+    "_comment": "唯一规则：前 N 章 free 值，其余 rest 值"
+  },
+
+  "chapters": {
+    "sources": {
+      "zh": {
+        "dir": "/绝对/路径/到/zh",
+        "filePattern": "^\\d+-(?:序章|序章-第\\d+章|第\\d+章)-中文正文定稿\\.md$",
+        "h1Regex": "^#\\s*(?:序章|第\\s*(\\d+|[一二三四五六七八九十]+)\\s*章)[\\s　：:]+(.*)$"
+      },
+      "ja": {
+        "dir": "/绝对/路径/到/ja",
+        "filePattern": "^\\d+-(?:序章|序章-第\\d+章|第\\d+章)-日本語正文定稿\\.md$",
+        "h1Regex": "^#\\s*(?:序章|第\\s*(\\d+|[一二三四五六七八九十]+)\\s*話)[\\s　：:]+(.*)$"
+      },
+      "en": {
+        "dir": "/绝对/路径/到/en",
+        "filePattern": "^\\d+-(?:序章|序章-第\\d+章|prologue|ch\\d+)-english-draft\\.md$",
+        "h1Regex": "^#\\s*(?:序章|Chapter\\s+(\\d+)|Prologue)[:\\s　]+(.*)$"
+      }
+    }
+  },
+
+  "meta": {
+    "defaultLang": "ja",
+    "supportedLangs": ["ja", "zh", "en"],
+    "concurrency": 1,
+    "_comment": "supportedLangs 是 --lang 参数白名单；不在白名单的 --lang 值会被拒绝"
+  }
+}
