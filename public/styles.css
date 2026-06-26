@@ -902,6 +902,88 @@ img, video, audio { max-width: 100%; }
   flex-wrap: wrap;
 }
 
+/* ─── Media upload grid (Banner + Avatar two-column) ──────────── */
+.media-upload-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  margin-bottom: 22px;
+  align-items: start;
+}
+.media-upload-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.media-upload-col--avatar {
+  width: 130px;
+  flex: none;
+}
+.media-upload-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.upload-svg-icon {
+  width: 26px;
+  height: 26px;
+  color: rgba(200,146,42,0.45);
+  margin-bottom: 4px;
+}
+
+/* Tone chips row under each zone */
+.tone-chips-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tone-chips-label {
+  font-size: 10px;
+  color: rgba(180,155,100,0.5);
+  white-space: nowrap;
+}
+
+/* Profile text fields section */
+.profile-fields-section {
+  border-top: 1px solid rgba(53,45,36,0.6);
+  padding-top: 18px;
+  margin-top: 4px;
+}
+.profile-fields-head {
+  margin-bottom: 14px;
+}
+.profile-fields-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* Save button row at the bottom */
+.form-save-row {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 16px;
+  margin-top: 4px;
+  border-top: 1px solid rgba(53,45,36,0.45);
+}
+
+/* Handle normalization preview */
+.handle-preview {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--gold);
+  opacity: 0.75;
+}
+.field-hint {
+  font-size: 10px;
+  color: rgba(180,155,100,0.5);
+  font-weight: normal;
+  margin-left: 4px;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -909,6 +991,7 @@ img, video, audio { max-width: 100%; }
   margin-bottom: 14px;
 }
 .profile-edit-panel > form > label { margin-top: 14px; }
+
 .name-editor {
   min-height: 44px;
 }

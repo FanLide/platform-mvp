@@ -207,10 +207,19 @@ function userAdminSummary(d, user) {
   };
 }
 function normalizeHandleInput(value) {
-  return String(value || '').trim().replace(/^@+/, '').toLowerCase().slice(0, 32);
+  return String(value || '')
+    .trim()
+    .replace(/^@+/, '')
+    .toLowerCase()
+    .replace(/\s+/g, '-')         // spaces → hyphens
+    .replace(/[^a-z0-9_-]/g, '') // remove remaining invalid chars
+    .replace(/^-+|-+$/g, '')     // trim leading/trailing hyphens
+    .slice(0, 32);
 }
 function isValidHandle(handle) {
-  return !handle || /^[a-z0-9][a-z0-9_-]{2,31}$/.test(handle);
+  // Empty handle is allowed (user just hasn't set one)
+  if (!handle) return true;
+  return /^[a-z0-9][a-z0-9_-]{1,31}$/.test(handle);
 }
 function isHandleTaken(d, handle, currentUserId) {
   if (!handle) return false;

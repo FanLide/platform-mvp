@@ -221,72 +221,67 @@
       </div>
     <% } %>
 
-    <details class="panel profile-edit-panel profile-settings-details">
+    <details class="panel profile-edit-panel profile-settings-details" id="profile-edit-details">
       <summary><span>编辑资料</span><span aria-hidden="true">›</span></summary>
       <div class="profile-settings-body">
-      <div class="section-head">
-        <div>
-          <p class="profile-kicker">Public Identity</p>
-          <h2><%= t('profile_section_info') %></h2>
-        </div>
-        <button class="btn primary" form="profile-details-form" type="submit"><%= t('btn_save') %></button>
-      </div>
 
       <form id="profile-details-form" method="post" action="/profile/details" enctype="multipart/form-data">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
-        <!-- Banner 上传区 -->
-        <div class="img-upload-section">
-          <span class="img-upload-label">顶部 Banner</span>
-          <div class="img-upload-zone banner-upload-zone" id="banner-upload-zone">
-            <% if (bannerUrl) { %>
-              <img src="<%= bannerUrl %>" alt="Banner" class="img-upload-preview" id="bannerPreview">
-              <button type="button" class="img-clear-btn" data-clear-img="banner">✕ 删除</button>
-            <% } else { %>
-              <img src="" alt="" class="img-upload-preview" id="bannerPreview" hidden>
-            <% } %>
-            <div class="img-upload-placeholder" id="bannerPlaceholder"<% if (bannerUrl) { %> hidden<% } %>>
-              <span class="img-upload-icon">🖼</span>
-              <span>点击或拖拽上传 Banner 图片</span>
-              <span class="img-upload-hint">建议 1200×300 · JPG / PNG / WebP</span>
-            </div>
-            <input type="file" name="banner" accept="image/*" class="img-upload-input" id="bannerInput" aria-label="上传 Banner 图片">
-          </div>
-          <div class="banner-tone-fallback">
-            <span class="img-upload-hint">或选预设主题：</span>
-            <div class="banner-picker-inline">
-              <% Object.keys(bannerLabels).forEach(function(tone) { %>
-                <label class="banner-choice <%= tone %>">
-                  <input type="radio" name="bannerTone" value="<%= tone %>" <%= bannerTone === tone ? 'checked' : '' %>>
-                  <span><%= bannerLabels[tone] %></span>
-                </label>
-              <% }) %>
-            </div>
-          </div>
-          <input type="hidden" name="clearBanner" id="clearBannerInput" value="">
-        </div>
+        <!-- ── 媒体上传区（Banner + 头像 两列） ── -->
+        <div class="media-upload-grid">
 
-        <!-- 头像上传区 -->
-        <div class="img-upload-section">
-          <span class="img-upload-label">头像</span>
-          <div class="img-upload-row">
+          <!-- Banner -->
+          <div class="media-upload-col media-upload-col--banner">
+            <span class="media-upload-label">封面 Banner</span>
+            <div class="img-upload-zone banner-upload-zone" id="banner-upload-zone">
+              <% if (bannerUrl) { %>
+                <img src="<%= bannerUrl %>" alt="Banner" class="img-upload-preview" id="bannerPreview">
+                <button type="button" class="img-clear-btn" data-clear-img="banner" title="删除">✕</button>
+              <% } else { %>
+                <img src="" alt="" class="img-upload-preview" id="bannerPreview" hidden>
+              <% } %>
+              <div class="img-upload-placeholder" id="bannerPlaceholder"<% if (bannerUrl) { %> hidden<% } %>>
+                <svg class="upload-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                <span>点击或拖拽上传</span>
+                <small>建议 1200×300 · JPG PNG WebP</small>
+              </div>
+              <input type="file" name="banner" accept="image/*" class="img-upload-input" id="bannerInput">
+            </div>
+            <div class="tone-chips-row">
+              <span class="tone-chips-label">预设主题</span>
+              <div class="banner-picker-inline">
+                <% Object.keys(bannerLabels).forEach(function(tone) { %>
+                  <label class="banner-choice <%= tone %>">
+                    <input type="radio" name="bannerTone" value="<%= tone %>" <%= bannerTone === tone ? 'checked' : '' %>>
+                    <span><%= bannerLabels[tone] %></span>
+                  </label>
+                <% }) %>
+              </div>
+            </div>
+            <input type="hidden" name="clearBanner" id="clearBannerInput" value="">
+          </div>
+
+          <!-- 头像 -->
+          <div class="media-upload-col media-upload-col--avatar">
+            <span class="media-upload-label">头像</span>
             <div class="img-upload-zone avatar-upload-zone" id="avatar-upload-zone">
               <% if (avatarUrl) { %>
                 <img src="<%= avatarUrl %>" alt="Avatar" class="img-upload-preview" id="avatarPreview">
-                <button type="button" class="img-clear-btn" data-clear-img="avatar">✕</button>
+                <button type="button" class="img-clear-btn" data-clear-img="avatar" title="删除">✕</button>
               <% } else { %>
                 <img src="" alt="" class="img-upload-preview" id="avatarPreview" hidden>
               <% } %>
               <div class="img-upload-placeholder" id="avatarPlaceholder"<% if (avatarUrl) { %> hidden<% } %>>
-                <span class="img-upload-icon">👤</span>
+                <svg class="upload-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
                 <span>上传头像</span>
-                <span class="img-upload-hint">200×200</span>
+                <small>200×200</small>
               </div>
-              <input type="file" name="avatar" accept="image/*" class="img-upload-input" id="avatarInput" aria-label="上传头像图片">
+              <input type="file" name="avatar" accept="image/*" class="img-upload-input" id="avatarInput">
             </div>
-            <div class="avatar-options">
-              <span class="img-upload-hint" style="font-size:11px;color:var(--muted)">或选色调（无图时生效）</span>
-              <div class="avatar-picker" style="margin-bottom:0">
+            <div class="tone-chips-row">
+              <span class="tone-chips-label">色调（无图时）</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <% ['gold', 'rose', 'green', 'ink'].forEach(function(tone) { %>
                   <label class="tone-choice <%= tone %>">
                     <input type="radio" name="avatarTone" value="<%= tone %>" <%= avatarTone === tone ? 'checked' : '' %>>
@@ -295,10 +290,17 @@
                 <% }) %>
               </div>
             </div>
+            <input type="hidden" name="clearAvatar" id="clearAvatarInput" value="">
           </div>
-          <input type="hidden" name="clearAvatar" id="clearAvatarInput" value="">
-        </div>
 
+        </div><!-- /media-upload-grid -->
+
+        <!-- ── 文字信息区 ── -->
+        <div class="profile-fields-section">
+          <div class="profile-fields-head">
+            <p class="profile-kicker">Public Identity</p>
+            <h3><%= t('profile_section_info') %></h3>
+          </div>
 
         <div class="form-grid">
           <div>
@@ -316,10 +318,12 @@
             </div>
           </div>
           <div>
-            <label>用户名</label>
-            <div class="handle-input"><span>@</span><input type="text" name="handle" value="<%= profile.handle || '' %>" maxlength="32" placeholder="reader-name"></div>
+            <label>用户名 <small class="field-hint">仅小写字母、数字、_ -</small></label>
+            <div class="handle-input"><span>@</span><input type="text" name="handle" id="handleInput" value="<%= profile.handle || '' %>" maxlength="32" placeholder="reader-name" autocomplete="off"></div>
+            <p class="handle-preview" id="handlePreview" style="display:none"></p>
           </div>
         </div>
+
 
         <label>签名</label>
         <input type="text" name="signature" value="<%= profile.signature || '' %>" maxlength="80" placeholder="一句话介绍你的阅读口味">
@@ -354,9 +358,17 @@
             <% }) %>
           </div>
         </fieldset>
+
+        <!-- 底部保存按钮 -->
+        <div class="form-save-row">
+          <button class="btn primary" type="submit"><%= t('btn_save') %></button>
+        </div>
+
+        </div><!-- /profile-fields-section -->
       </form>
       </div>
     </details>
+
 
   </div>
 </div>
@@ -428,6 +440,29 @@
       });
     });
   })();
+
+  /* ── Handle real-time normalization preview ── */
+  (function () {
+    var inp = document.getElementById('handleInput');
+    var preview = document.getElementById('handlePreview');
+    if (!inp || !preview) return;
+    function normalize(v) {
+      return v.trim().replace(/^@+/, '').toLowerCase()
+        .replace(/\s+/g, '-').replace(/[^a-z0-9_-]/g, '')
+        .replace(/^-+|-+$/g, '').slice(0, 32);
+    }
+    inp.addEventListener('input', function () {
+      var raw = inp.value;
+      var norm = normalize(raw);
+      if (raw && norm !== raw.toLowerCase().trim().replace(/^@+/, '')) {
+        preview.textContent = '将保存为：@' + (norm || '（空）');
+        preview.style.display = 'block';
+      } else {
+        preview.style.display = 'none';
+      }
+    });
+  })();
+
 
   /* ── Image Upload Preview ─────────────────────────────────────── */
   (function () {
