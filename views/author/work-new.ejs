@@ -17,7 +17,12 @@
     <input type="hidden" name="type" value="<%= canUploadVideo ? 'video' : 'novel' %>">
   <% } %>
 
-  <label><%= t('label_genre') %></label><input name="genre" placeholder="<%= t('placeholder_genres') %>" />
+  <label><%= t('label_genre') %></label>
+  <select name="genre">
+    <% Object.keys(L.genre).forEach(function(key) { %>
+      <option value="<%= key %>"><%= L.genre[key] %></option>
+    <% }) %>
+  </select>
   <label><%= t('label_content_lang') %></label>
   <select name="lang">
     <option value="ja"><%= t('lang_ja') %> (ja)</option>

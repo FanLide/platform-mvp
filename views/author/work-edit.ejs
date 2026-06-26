@@ -6,7 +6,15 @@
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <label><%= t('label_title_required') %></label><input name="title" value="<%= work.title %>" required />
   <label><%= t('label_slug_edit_required') %></label><input name="slug" value="<%= work.slug %>" required pattern="[a-z0-9][a-z0-9\-_]*" />
-  <label><%= t('label_genre') %></label><input name="genre" value="<%= work.genre || '' %>" placeholder="<%= t('placeholder_genres') %>" />
+  <label><%= t('label_genre') %></label>
+  <select name="genre">
+    <% Object.keys(L.genre).forEach(function(key) { 
+         var isSelected = (work.genre === key) || 
+                          (key === 'history-time-travel' && (work.genre === '历史穿越' || work.genre === '歴史・タイムスリップ'));
+    %>
+      <option value="<%= key %>" <%= isSelected ? 'selected' : '' %>><%= L.genre[key] %></option>
+    <% }) %>
+  </select>
   <label><%= t('label_content_lang') %></label>
   <select name="lang">
     <option value="ja" <%= (work.lang||'ja')==='ja'?'selected':'' %>><%= t('lang_ja') %> (ja)</option>

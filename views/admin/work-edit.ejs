@@ -10,7 +10,15 @@
     <option value="novel" <%= (work.type||'novel')==='novel'?'selected':'' %>>小说（文字 / 有声）</option>
     <option value="video" <%= work.type==='video'?'selected':'' %>>视频（独立视频作品）</option>
   </select>
-  <label>题材</label><input name="genre" value="<%= work.genre || '' %>" placeholder="歴史・タイムスリップ" />
+  <label>题材</label>
+  <select name="genre">
+    <% Object.keys(L.genre).forEach(function(key) { 
+         var isSelected = (work.genre === key) || 
+                          (key === 'history-time-travel' && (work.genre === '历史穿越' || work.genre === '歴史・タイムスリップ'));
+    %>
+      <option value="<%= key %>" <%= isSelected ? 'selected' : '' %>><%= L.genre[key] %></option>
+    <% }) %>
+  </select>
   <label>内容语言</label>
   <select name="lang">
     <option value="ja" <%= (work.lang||'ja')==='ja'?'selected':'' %>>日本語（日语）</option>
