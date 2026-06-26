@@ -1415,7 +1415,7 @@ app.get('/author/work/:id/edit', auth.requireApprovedAuthor, (req, res) => {
   const d = db.read();
   const work = d.works.find((w) => w.id === req.params.id && authorOwnsWork(req.user, w));
   if (!work) return res.status(404).send('作品不存在或无权访问');
-  if (!['draft', 'pending_review'].includes(work.status)) return res.status(403).send('已发布作品暂不支持作者直接修改');
+  if (!['draft', 'pending_review', 'serializing', 'completed'].includes(work.status)) return res.status(403).send('作品状态不支持作者直接修改');
   res.render('author/work-edit', { work, error: null, noindex: true });
 });
 
@@ -1423,7 +1423,7 @@ app.post('/author/work/:id/edit', auth.requireApprovedAuthor, upload.single('cov
   const d = db.read();
   const work = d.works.find((w) => w.id === req.params.id && authorOwnsWork(req.user, w));
   if (!work) return res.status(404).send('作品不存在或无权访问');
-  if (!['draft', 'pending_review'].includes(work.status)) return res.status(403).send('已发布作品暂不支持作者直接修改');
+  if (!['draft', 'pending_review', 'serializing', 'completed'].includes(work.status)) return res.status(403).send('作品状态不支持作者直接修改');
   const { title, slug, genre, synopsis } = req.body;
   const trimSlug = (slug || '').trim();
   if (!title || !trimSlug) return res.render('author/work-edit', { work, error: '标题和 slug 必填', noindex: true });
@@ -1457,7 +1457,7 @@ app.post('/author/work/:id/delete', auth.requireApprovedAuthor, csrf.protect, (r
   const d = db.read();
   const work = d.works.find((w) => w.id === req.params.id && authorOwnsWork(req.user, w));
   if (!work) return res.status(404).send('作品不存在或无权访问');
-  if (!['draft', 'pending_review'].includes(work.status)) return res.status(403).send('已发布作品暂不支持作者直接删除');
+  if (!['draft', 'pending_review', 'serializing', 'completed'].includes(work.status)) return res.status(403).send('作品状态不支持作者直接删除');
   const chapterIds = new Set(d.chapters.filter((c) => c.workId === work.id).map((c) => c.id));
   d.works = d.works.filter((w) => w.id !== work.id);
   d.chapters = d.chapters.filter((c) => c.workId !== work.id);
@@ -1473,7 +1473,7 @@ app.get('/author/work/:id/chapter/new', auth.requireApprovedAuthor, (req, res) =
   const d = db.read();
   const work = d.works.find((w) => w.id === req.params.id && authorOwnsWork(req.user, w));
   if (!work) return res.status(404).send('作品不存在或无权访问');
-  if (!['draft', 'pending_review'].includes(work.status)) return res.status(403).send('已发布作品暂不支持作者直接修改');
+  if (!['draft', 'pending_review', 'serializing', 'completed'].includes(work.status)) return res.status(403).send('作品状态不支持上传章节');
   res.render('author/chapter-new', { work, error: null, canUploadNovel: canAuthorUploadNovel(req.user), canUploadVideo: canAuthorUploadVideo(req.user), noindex: true });
 });
 
@@ -1486,7 +1486,7 @@ app.post('/author/work/:id/chapter',
     const d = db.read();
     const work = d.works.find((w) => w.id === req.params.id && authorOwnsWork(req.user, w));
     if (!work) return res.status(404).send('作品不存在或无权访问');
-    if (!['draft', 'pending_review'].includes(work.status)) return res.status(403).send('已发布作品暂不支持作者直接修改');
+    if (!['draft', 'pending_review', 'serializing', 'completed'].includes(work.status)) return res.status(403).send('作品状态不支持上传章节');
     const files = req.files || {};
     const canNovel = canAuthorUploadNovel(req.user);
     const canVideo = canAuthorUploadVideo(req.user);
@@ -1545,7 +1545,7 @@ app.get('/author/chapter/:id/edit', auth.requireApprovedAuthor, (req, res) => {
   if (!ch) return res.status(404).send('章节不存在');
   const work = d.works.find((w) => w.id === ch.workId && authorOwnsWork(req.user, w));
   if (!work) return res.status(404).send('作品不存在或无权访问');
-  if (!['draft', 'pending_review'].includes(work.status)) return res.status(403).send('已发布作品暂不支持作者直接修改');
+  if (!['draft', 'pending_review', 'serializing', 'completed'].includes(work.status)) return res.status(403).send('作品状态不支持编辑章节');
   res.render('author/chapter-edit', {
     work,
     ch,
@@ -1567,7 +1567,7 @@ app.post('/author/chapter/:id/edit',
     if (!ch) return res.status(404).send('章节不存在');
     const work = d.works.find((w) => w.id === ch.workId && authorOwnsWork(req.user, w));
     if (!work) return res.status(404).send('作品不存在或无权访问');
-    if (!['draft', 'pending_review'].includes(work.status)) return res.status(403).send('已发布作品暂不支持作者直接修改');
+    if (!['draft', 'pending_review', 'serializing', 'completed'].includes(work.status)) return res.status(403).send('作品状态不支持编辑章节');
 
     const canNovel = canAuthorUploadNovel(req.user);
     const canVideo = canAuthorUploadVideo(req.user);
@@ -1629,7 +1629,7 @@ app.post('/author/chapter/:id/delete', auth.requireApprovedAuthor, csrf.protect,
   if (!ch) return res.status(404).send('章节不存在');
   const work = d.works.find((w) => w.id === ch.workId && authorOwnsWork(req.user, w));
   if (!work) return res.status(404).send('作品不存在或无权访问');
-  if (!['draft', 'pending_review'].includes(work.status)) return res.status(403).send('已发布作品暂不支持作者直接删除');
+  if (!['draft', 'pending_review', 'serializing', 'completed'].includes(work.status)) return res.status(403).send('作品状态不支持删除章节');
   d.chapters = d.chapters.filter((c) => c.id !== ch.id);
   d.progress = d.progress.filter((p) => p.chapterId !== ch.id);
   if (work.status === 'pending_review') {

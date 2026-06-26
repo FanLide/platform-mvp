@@ -896,7 +896,7 @@ describe('用户端专区与创作者入口', () => {
     assert.ok(res.text.includes(slug), '审核通过后应公开出现在有声书区');
 
     res = await author.agent.get('/author/work/' + work.id + '/edit');
-    assert.equal(res.status, 403, '已发布作品不允许作者直接编辑');
+    assert.equal(res.status, 200, '已发布作品应允许作者直接编辑');
   });
 
   it('作者可编辑和删除自己的草稿作品与章节', async () => {
@@ -1028,6 +1028,93 @@ describe('用户端专区与创作者入口', () => {
     assert.equal(ch.index, 2);
     assert.equal(ch.variants.text, '新正文');
     assert.equal(data.contentRevisions.find((r) => r.id === revision.id).status, 'approved');
+  });
+
+  it('作者可直接编辑和删除已发布状态的作品与章节', async () => {
+    const author = await freshAgent();
+    await author.agent.post('/creator/apply').type('form')
+      .send({
+        _csrf: author.csrf,
+        displayName: '发布作者',
+        authorType: 'both',
+        genres: ['fantasy'],
+        ageRange: '25-34',
+        bio: '维护已发布内容',
+        sampleUrl: ''
+      });
+    let data = require('../lib/db').read();
+    const appItem = data.authorApplications.find((a) => a.userEmail === author.email);
+    const admin = await freshAdminAgent();
+    await admin.agent.post('/admin/authors/' + appItem.id + '/approve').type('form')
+      .send({ _csrf: admin.csrf });
+
+    const slug = 'pub-edit-' + Date.now();
+    // 1. 创建作品
+    let res = await author.agent.post('/author/work').type('form')
+      .send({ _csrf: author.csrf, title: '已发布作品', slug, genre: '奇幻', lang: 'zh', synopsis: '初版简介' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    const work = data.works.find((w) => w.slug === slug);
+    
+    // 2. 创建章节
+    res = await author.agent.post('/author/work/' + work.id + '/chapter').type('form')
+      .send({ _csrf: author.csrf, title: '发布章', index: '1', text: '发布正文' });
+    assert.equal(res.status, 302);
+
+    // 3. 提交审核并批准，使其变为已发布状态 (serializing)
+    await author.agent.post('/author/work/' + work.id + '/submit').type('form').send({ _csrf: author.csrf });
+    await admin.agent.post('/admin/content-review/' + work.id + '/approve').type('form')
+      .send({ _csrf: admin.csrf });
+
+    data = require('../lib/db').read();
+    let updatedWork = data.works.find((w) => w.id === work.id);
+    assert.equal(updatedWork.status, 'serializing'); // 确认已发布
+
+    // 4. 作者直接修改已发布作品的信息
+    res = await author.agent.post('/author/work/' + work.id + '/edit').type('form')
+      .send({ _csrf: author.csrf, title: '已发布作品(修改后)', slug, genre: '科幻', lang: 'zh', synopsis: '新版简介' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    updatedWork = data.works.find((w) => w.id === work.id);
+    assert.equal(updatedWork.title, '已发布作品(修改后)');
+    assert.equal(updatedWork.status, 'serializing'); // 状态保持已发布
+
+    // 5. 作者在已发布作品中直接新增章节
+    res = await author.agent.post('/author/work/' + work.id + '/chapter').type('form')
+      .send({ _csrf: author.csrf, title: '新增发布章', index: '2', text: '新增内容' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    assert.equal(data.chapters.filter((c) => c.workId === work.id).length, 2);
+
+    // 6. 作者直接编辑已发布章节
+    let ch = data.chapters.find((c) => c.workId === work.id && c.title === '发布章');
+    res = await author.agent.post('/author/chapter/' + ch.id + '/edit').type('form')
+      .send({ _csrf: author.csrf, title: '发布章(已修改)', index: '1', text: '修改后的正文' });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    ch = data.chapters.find((c) => c.id === ch.id);
+    assert.equal(ch.title, '发布章(已修改)');
+    assert.equal(ch.variants.text, '修改后的正文');
+
+    // 7. 作者直接删除章节
+    res = await author.agent.post('/author/chapter/' + ch.id + '/delete').type('form')
+      .send({ _csrf: author.csrf });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    assert.ok(!data.chapters.some((c) => c.id === ch.id));
+
+    // 8. 作者直接删除作品
+    res = await author.agent.post('/author/work/' + work.id + '/delete').type('form')
+      .send({ _csrf: author.csrf });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    assert.ok(!data.works.some((w) => w.id === work.id));
   });
 
   it('读者可关注作品和作者，个人中心与作者工作台展示统计', async () => {
