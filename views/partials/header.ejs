@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
   <%
     var _title    = (typeof pageTitle  !== 'undefined' && pageTitle)  ? pageTitle  : t('site_name');
     var _desc     = (typeof metaDesc   !== 'undefined' && metaDesc)   ? metaDesc   : t('meta_default_description');
@@ -38,7 +40,10 @@
 <body>
 <header class="nav">
   <div class="nav-in" style="min-height:58px">
-    <a class="logo" href="/" style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal"><%= t('site_name') %></a>
+    <a class="logo" href="/" style="display:flex;align-items:center;gap:8px;font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;text-decoration:none">
+      <img src="/static/logo.png" alt="<%= t('site_name') %>" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid rgba(0,0,0,0.08)" />
+      <span><%= t('site_name') %></span>
+    </a>
     <nav class="nav-primary">
       <a class="link" href="/"><%= t('nav_works') %></a>
       <a class="link" href="/audiobooks"><%= t('nav_audiobooks') %></a>
