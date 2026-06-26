@@ -10,7 +10,7 @@
         <div class="cover"><% if (w.cover) { %><img src="<%= w.cover %>"><% } else { %><span><%= t('no_cover') %></span><% } %></div>
         <div class="body" style="flex:1">
           <h3><%= w.title %></h3>
-          <span class="tag"><%= w.genre || t('uncategorized') %></span>
+          <span class="tag"><%= w.genre ? getLabel('genre', w.genre) : t('uncategorized') %></span>
           <% if (item.resume) { %>
             <div style="margin-top:6px;font-size:12px;color:var(--accent)"><%= t('last_read') %><%= item.resume.title %></div>
           <% } %>

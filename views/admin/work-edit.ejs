@@ -10,7 +10,7 @@
     <option value="novel" <%= (work.type||'novel')==='novel'?'selected':'' %>>小说（文字 / 有声）</option>
     <option value="video" <%= work.type==='video'?'selected':'' %>>视频（独立视频作品）</option>
   </select>
-  <label>题材</label><input name="genre" value="<%= work.genre || '' %>" placeholder="历史穿越" />
+  <label>题材</label><input name="genre" value="<%= work.genre || '' %>" placeholder="歴史・タイムスリップ" />
   <label>内容语言</label>
   <select name="lang">
     <option value="ja" <%= (work.lang||'ja')==='ja'?'selected':'' %>>日本語（日语）</option>

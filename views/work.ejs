@@ -15,7 +15,7 @@ function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charC
     <div style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;"><%= t(work.type === 'video' ? 'work_type_video' : 'work_type_novel') %> · <%= t('chapters_count', { n: chapters.length }) %></div>
     <h1 style="margin-top:0;font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:42px;line-height:1.1;"><%= work.title %></h1>
     <div class="row">
-      <span class="tag"><%= work.genre || t('uncategorized') %></span>
+      <span class="tag"><%= work.genre ? getLabel('genre', work.genre) : t('uncategorized') %></span>
       <span class="stars">★ <%= rating.weighted %></span>
       <span class="muted" style="font-size:13px"><%= t('rating_count', { n: rating.count }) %></span>
       <span class="muted" style="font-size:13px"><%= t('followers_count', { n: workFollowerCount }) %></span>

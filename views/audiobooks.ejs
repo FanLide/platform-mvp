@@ -11,7 +11,7 @@
       </div>
       <div class="body">
         <h3><%= w.title %></h3>
-        <div class="row"><span class="tag"><%= w.genre || t('uncategorized') %></span></div>
+        <div class="row"><span class="tag"><%= w.genre ? getLabel('genre', w.genre) : t('uncategorized') %></span></div>
         <p class="muted" style="font-size:13px;margin:8px 0 0;max-height:3.4em;overflow:hidden"><%= w.synopsis %></p>
       </div>
     </a>
