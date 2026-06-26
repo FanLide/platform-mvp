@@ -602,6 +602,182 @@ img, video, audio { max-width: 100%; }
   font-size: 13px;
   margin-right: 2px;
 }
+
+
+
+/* ① CRITICAL FIX: prevent display:block from overriding the [hidden] attribute */
+.img-upload-preview[hidden] { display: none !important; }
+
+.img-upload-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.img-upload-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+
+/* Shared drop-zone base */
+.img-upload-zone {
+  position: relative;
+  border: 1.5px dashed rgba(200,146,42,0.35);
+  background: rgba(24,18,10,0.55);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.img-upload-zone:hover,
+.img-upload-zone:focus-within {
+  border-color: rgba(200,146,42,0.7);
+  background: rgba(200,146,42,0.05);
+  box-shadow: 0 0 0 3px rgba(200,146,42,0.08);
+}
+.img-upload-zone.drag-over {
+  border-color: var(--gold);
+  background: rgba(200,146,42,0.11);
+  box-shadow: 0 0 0 3px rgba(200,146,42,0.16);
+}
+
+/* Banner zone — wide panoramic */
+.banner-upload-zone {
+  width: 100%;
+  height: 112px;
+  border-radius: 10px;
+}
+
+/* Avatar zone — square avatar */
+.avatar-upload-zone {
+  width: 84px;
+  height: 84px;
+  border-radius: 16px;
+  flex: none;
+}
+
+/* Preview image — fills the zone absolutely */
+.img-upload-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: inherit;
+}
+
+/* Invisible file input overlay */
+.img-upload-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+
+/* Placeholder hint (shown when no image) */
+.img-upload-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+}
+.img-upload-icon {
+  font-size: 20px;
+  line-height: 1;
+  opacity: 0.6;
+  margin-bottom: 2px;
+}
+.img-upload-hint {
+  font-size: 10px;
+  color: rgba(180,155,105,0.45);
+  margin-top: 1px;
+}
+
+/* Delete button — floating top-right inside the zone */
+.img-clear-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  background: rgba(10,8,5,0.72);
+  border: 1px solid rgba(200,146,42,0.35);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  pointer-events: all;
+}
+.img-clear-btn:hover {
+  background: rgba(160,32,32,0.45);
+  color: #ffaaaa;
+  border-color: rgba(200,60,60,0.5);
+}
+
+/* Avatar row layout (zone + tone picks side-by-side) */
+.img-upload-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.avatar-options {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Tone row (below banner / beside avatar) */
+.tone-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.tone-row-label {
+  font-size: 10px;
+  color: rgba(180,155,100,0.5);
+  white-space: nowrap;
+}
+
+/* Keep old selectors working */
+.banner-tone-fallback,
+.avatar-tone-fallback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.banner-picker-inline {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .tone-choice {
   position: relative;
   width: 34px;

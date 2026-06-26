@@ -236,28 +236,24 @@
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
         <!-- Banner 上传区 -->
-        <div class="img-upload-section" style="margin-bottom:18px">
+        <div class="img-upload-section">
           <span class="img-upload-label">顶部 Banner</span>
-          <div class="img-upload-row">
-            <div class="img-upload-zone banner-upload-zone" id="banner-upload-zone" data-target="bannerPreview">
-              <% if (bannerUrl) { %>
-                <img src="<%= bannerUrl %>" alt="Banner" class="img-upload-preview" id="bannerPreview">
-              <% } else { %>
-                <img src="" alt="" class="img-upload-preview" id="bannerPreview" hidden>
-              <% } %>
-              <div class="img-upload-placeholder" id="bannerPlaceholder"<% if (bannerUrl) { %> hidden<% } %>>
-                <span class="img-upload-icon">🖼</span>
-                <span>点击上传 Banner 图片</span>
-                <span class="img-upload-hint">建议 1200×300，JPG / PNG / WebP</span>
-              </div>
-              <input type="file" name="banner" accept="image/*" class="img-upload-input" id="bannerInput" aria-label="上传 Banner 图片">
-            </div>
+          <div class="img-upload-zone banner-upload-zone" id="banner-upload-zone">
             <% if (bannerUrl) { %>
-              <button type="button" class="btn sm ghost img-clear-btn" data-clear-img="banner" title="删除已上传图片">✕ 删除图片</button>
+              <img src="<%= bannerUrl %>" alt="Banner" class="img-upload-preview" id="bannerPreview">
+              <button type="button" class="img-clear-btn" data-clear-img="banner">✕ 删除</button>
+            <% } else { %>
+              <img src="" alt="" class="img-upload-preview" id="bannerPreview" hidden>
             <% } %>
+            <div class="img-upload-placeholder" id="bannerPlaceholder"<% if (bannerUrl) { %> hidden<% } %>>
+              <span class="img-upload-icon">🖼</span>
+              <span>点击或拖拽上传 Banner 图片</span>
+              <span class="img-upload-hint">建议 1200×300 · JPG / PNG / WebP</span>
+            </div>
+            <input type="file" name="banner" accept="image/*" class="img-upload-input" id="bannerInput" aria-label="上传 Banner 图片">
           </div>
           <div class="banner-tone-fallback">
-            <span class="img-upload-hint">或选择预设主题：</span>
+            <span class="img-upload-hint">或选预设主题：</span>
             <div class="banner-picker-inline">
               <% Object.keys(bannerLabels).forEach(function(tone) { %>
                 <label class="banner-choice <%= tone %>">
@@ -271,39 +267,38 @@
         </div>
 
         <!-- 头像上传区 -->
-        <div class="img-upload-section" style="margin-bottom:18px">
+        <div class="img-upload-section">
           <span class="img-upload-label">头像</span>
           <div class="img-upload-row">
-            <div class="img-upload-zone avatar-upload-zone" id="avatar-upload-zone" data-target="avatarPreview">
+            <div class="img-upload-zone avatar-upload-zone" id="avatar-upload-zone">
               <% if (avatarUrl) { %>
                 <img src="<%= avatarUrl %>" alt="Avatar" class="img-upload-preview" id="avatarPreview">
+                <button type="button" class="img-clear-btn" data-clear-img="avatar">✕</button>
               <% } else { %>
                 <img src="" alt="" class="img-upload-preview" id="avatarPreview" hidden>
               <% } %>
               <div class="img-upload-placeholder" id="avatarPlaceholder"<% if (avatarUrl) { %> hidden<% } %>>
                 <span class="img-upload-icon">👤</span>
-                <span>点击上传头像</span>
-                <span class="img-upload-hint">建议 200×200，JPG / PNG / WebP</span>
+                <span>上传头像</span>
+                <span class="img-upload-hint">200×200</span>
               </div>
               <input type="file" name="avatar" accept="image/*" class="img-upload-input" id="avatarInput" aria-label="上传头像图片">
             </div>
-            <% if (avatarUrl) { %>
-              <button type="button" class="btn sm ghost img-clear-btn" data-clear-img="avatar" title="删除已上传头像">✕ 删除图片</button>
-            <% } %>
-          </div>
-          <div class="avatar-tone-fallback">
-            <span class="img-upload-hint">或选择色调（无上传图片时生效）：</span>
-            <div class="avatar-picker">
-              <% ['gold', 'rose', 'green', 'ink'].forEach(function(tone) { %>
-                <label class="tone-choice <%= tone %>">
-                  <input type="radio" name="avatarTone" value="<%= tone %>" <%= avatarTone === tone ? 'checked' : '' %>>
-                  <span></span>
-                </label>
-              <% }) %>
+            <div class="avatar-options">
+              <span class="img-upload-hint" style="font-size:11px;color:var(--muted)">或选色调（无图时生效）</span>
+              <div class="avatar-picker" style="margin-bottom:0">
+                <% ['gold', 'rose', 'green', 'ink'].forEach(function(tone) { %>
+                  <label class="tone-choice <%= tone %>">
+                    <input type="radio" name="avatarTone" value="<%= tone %>" <%= avatarTone === tone ? 'checked' : '' %>>
+                    <span></span>
+                  </label>
+                <% }) %>
+              </div>
             </div>
           </div>
           <input type="hidden" name="clearAvatar" id="clearAvatarInput" value="">
         </div>
+
 
         <div class="form-grid">
           <div>
