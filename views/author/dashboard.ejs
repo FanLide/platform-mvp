@@ -1,88 +1,97 @@
-<%- include('../partials/header', { pageTitle: '作者工作台', noindex: true }) %>
+<%- include('../partials/header', { pageTitle: t('nav_author_studio'), noindex: true }) %>
 
 <div class="row" style="justify-content:space-between;margin-top:20px">
-  <h1 style="margin:0;font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;">作者工作台</h1>
-  <a class="btn primary" href="/author/work/new">+ 新建作品</a>
+  <h1 style="margin:0;font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;"><%= t('nav_author_studio') %></h1>
+  <a class="btn primary" href="/author/work/new">+ <%= t('btn_new_work') %></a>
 </div>
 
 <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;margin:24px 0 32px;">
   <div class="stat-card">
-    <div class="stat-label">作品总数</div>
+    <div class="stat-label"><%= t('author_stats_total_works') %></div>
     <div class="stat-value"><%= works.length %></div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">待审核</div>
+    <div class="stat-label"><%= t('author_stats_pending') %></div>
     <div class="stat-value" style="color:var(--warn)"><%= works.filter(w=>w.status==='pending_review').length || 0 %></div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">连载中</div>
+    <div class="stat-label"><%= t('author_stats_serializing') %></div>
     <div class="stat-value" style="color:var(--ok)"><%= works.filter(w=>w.status==='serializing').length || 0 %></div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">作者关注者</div>
+    <div class="stat-label"><%= t('author_stats_followers') %></div>
     <div class="stat-value"><%= authorSummary.authorFollowerCount || 0 %></div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">作品关注</div>
+    <div class="stat-label"><%= t('author_stats_work_follows') %></div>
     <div class="stat-value"><%= authorSummary.totalWorkFollowers || 0 %></div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">触达读者</div>
+    <div class="stat-label"><%= t('author_stats_reached_readers') %></div>
     <div class="stat-value"><%= authorSummary.reachedReaderCount || 0 %></div>
   </div>
   <div class="stat-card">
-    <div class="stat-label">评价</div>
+    <div class="stat-label"><%= t('author_stats_reviews') %></div>
     <div class="stat-value"><%= authorSummary.totalReviews || 0 %></div>
   </div>
 </div>
 
-<% const STATUS_LABEL = { draft:'草稿', pending_review:'待审核', serializing:'已发布', completed:'已完结', unlisted:'已下架' }; %>
 <% const STATUS_PILL = { draft:'free', pending_review:'paid', serializing:'free', completed:'free', unlisted:'paid' }; %>
 <% works.forEach(function(w){ var chs = chaptersOf(w.id); var stats = workStatsById[w.id] || {}; %>
   <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:20px;">
     <div style="display:flex;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);">
-      <span style="flex:1;">作品</span><span style="width:120px;">状态</span><span style="width:90px;">章节</span><span style="width:140px;text-align:right;">操作</span>
+      <span style="flex:1;"><%= t('th_work') %></span><span style="width:120px;"><%= t('th_status') %></span><span style="width:90px;"><%= t('th_chapters') %></span><span style="width:160px;text-align:right;"><%= t('th_actions') %></span>
     </div>
     <div style="padding:16px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);">
       <div style="flex:1;">
         <strong><%= w.title %></strong>
         <span class="muted" style="margin-left:6px;">/<%= w.slug %></span>
         <div class="author-work-metrics">
-          <span>关注 <%= stats.followers || 0 %></span>
-          <span>书架 <%= stats.libraryAdds || 0 %></span>
-          <span>触达 <%= stats.reachedReaders || 0 %></span>
-          <span>评价 <%= stats.reviews || 0 %></span>
-          <span>均分 <%= stats.averageRating || '0.0' %></span>
+          <span><%= t('badge_followers') %> <%= stats.followers || 0 %></span>
+          <span><%= t('badge_library') %> <%= stats.libraryAdds || 0 %></span>
+          <span><%= t('badge_reached') %> <%= stats.reachedReaders || 0 %></span>
+          <span><%= t('badge_reviews') %> <%= stats.reviews || 0 %></span>
+          <span><%= t('badge_average_rating') %> <%= stats.averageRating || '0.0' %></span>
         </div>
-        <% if (w.reviewNote) { %><p class="muted" style="margin:4px 0 0">审核备注：<%= w.reviewNote %></p><% } %>
+        <% if (w.reviewNote) { %><p class="muted" style="margin:4px 0 0"><%= t('label_review_note') %><%= w.reviewNote %></p><% } %>
       </div>
       <div style="width:120px;">
-        <span class="pill <%= STATUS_PILL[w.status] || 'free' %>"><%= STATUS_LABEL[w.status] || w.status %></span>
+        <span class="pill <%= STATUS_PILL[w.status] || 'free' %>"><%= getLabel('workStatus', w.status) %></span>
       </div>
       <div style="width:90px;color:var(--muted);font-size:14px;"><%= chs.length %> 章</div>
-      <div style="width:140px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
-        <% if (w.status === 'draft' || w.status === 'pending_review') { %>
-          <a class="btn sm ghost" href="/author/work/<%= w.id %>/edit">编辑作品</a>
-          <a class="btn sm" href="/author/work/<%= w.id %>/chapter/new">+ 章节</a>
+      <div style="width:160px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+        <% if (['draft', 'pending_review', 'serializing', 'completed'].includes(w.status)) { %>
+          <a class="btn sm ghost" href="/author/work/<%= w.id %>/edit"><%= t('btn_edit_work') %></a>
+        <% } %>
+        <% if (['draft', 'pending_review', 'serializing', 'completed'].includes(w.status)) { %>
+          <a class="btn sm" href="/author/work/<%= w.id %>/chapter/new">+ <%= t('btn_add_chapter') %></a>
         <% } %>
         <% if (w.status === 'draft' && chs.length) { %>
           <form method="post" action="/author/work/<%= w.id %>/submit">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="btn sm primary">提交审核</button>
+            <button class="btn sm primary"><%= t('btn_submit_review') %></button>
           </form>
         <% } %>
-        <% if (w.status === 'draft' || w.status === 'pending_review') { %>
+        <% if (['draft', 'pending_review', 'serializing', 'completed'].includes(w.status)) { %>
           <form method="post" action="/author/work/<%= w.id %>/delete"
-                onsubmit="return confirm('删除《<%= w.title %>》及其所有内容？')">
+                onsubmit="return confirm('<%= t('confirm_delete_work', { title: w.title }).replace(/'/g, "\\'") %>')">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button class="btn sm ghost" style="color:#dc2626">删除作品</button>
+            <button class="btn sm ghost" style="color:#dc2626"><%= t('btn_delete_work') %></button>
           </form>
         <% } %>
       </div>
     </div>
     <% if (chs.length) { %>
     <table style="margin:0;width:100%;border-radius:0;">
-      <thead><tr><th>#</th><th>标题</th><th>载体</th><th>访问</th><th></th></tr></thead>
+      <thead>
+        <tr>
+          <th><%= t('th_index') %></th>
+          <th><%= t('th_title') %></th>
+          <th><%= t('th_medium') %></th>
+          <th><%= t('th_access') %></th>
+          <th></th>
+        </tr>
+      </thead>
       <tbody>
       <% chs.forEach(function(c){ %>
         <tr>
@@ -95,28 +104,27 @@
           </td>
           <td><span class="pill <%= c.access %>"><%= c.access %></span></td>
           <td>
-            <% if (w.status === 'draft' || w.status === 'pending_review') { %>
-              <div class="row">
-                <a class="btn sm ghost" href="/author/chapter/<%= c.id %>/edit">编辑</a>
-                <form method="post" action="/author/chapter/<%= c.id %>/delete"
-                      onsubmit="return confirm('删除「<%= c.title %>」？')">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <button class="btn sm ghost" style="color:#dc2626">删除</button>
-                </form>
-              </div>
-            <% } else if (w.status === 'serializing' || w.status === 'completed') { %>
-              <a class="btn sm ghost" href="/author/chapter/<%= c.id %>/revision/new">提交改稿</a>
-            <% } %>
+            <div class="row">
+              <a class="btn sm ghost" href="/author/chapter/<%= c.id %>/edit"><%= t('btn_edit') %></a>
+              <% if (w.status === 'serializing' || w.status === 'completed') { %>
+                <a class="btn sm ghost" href="/author/chapter/<%= c.id %>/revision/new"><%= t('btn_submit_revision') %></a>
+              <% } %>
+              <form method="post" action="/author/chapter/<%= c.id %>/delete"
+                    onsubmit="return confirm('<%= t('confirm_delete_chapter', { title: c.title }).replace(/'/g, "\\'") %>')">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn sm ghost" style="color:#dc2626"><%= t('btn_delete') %></button>
+              </form>
+            </div>
           </td>
         </tr>
       <% }) %>
       </tbody>
     </table>
     <% } else { %>
-    <div style="padding:16px 20px;" class="muted">暂无内容。</div>
+    <div style="padding:16px 20px;" class="muted"><%= t('msg_no_chapters') %></div>
     <% } %>
   </div>
 <% }) %>
-<% if (!works.length) { %><div class="panel muted">还没有作品，先新建一个作品。</div><% } %>
+<% if (!works.length) { %><div class="panel muted"><%= t('msg_no_works') %></div><% } %>
 
 <%- include('../partials/footer') %>

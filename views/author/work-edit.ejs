@@ -1,26 +1,26 @@
-<%- include('../partials/header', { pageTitle: '编辑作者作品', noindex: true }) %>
+<%- include('../partials/header', { pageTitle: t('page_title_edit_work'), noindex: true }) %>
 <form class="form-wide" method="post" action="/author/work/<%= work.id %>/edit" enctype="multipart/form-data" data-direct-upload>
-  <h1>编辑作品</h1>
-  <p class="muted">仅草稿和待审核作品可编辑；待审核作品编辑后会退回草稿。</p>
+  <h1><%= t('title_edit_work') %></h1>
+  <p class="muted"><%= t('msg_edit_work_hint') %></p>
   <% if (error) { %><div class="err"><%= error %></div><% } %>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-  <label>标题 *</label><input name="title" value="<%= work.title %>" required />
-  <label>slug（网址用，仅限小写字母/数字/连字符） *</label><input name="slug" value="<%= work.slug %>" required pattern="[a-z0-9][a-z0-9\-_]*" />
-  <label>题材</label><input name="genre" value="<%= work.genre || '' %>" placeholder="历史穿越" />
-  <label>内容语言</label>
+  <label><%= t('label_title_required') %></label><input name="title" value="<%= work.title %>" required />
+  <label><%= t('label_slug_edit_required') %></label><input name="slug" value="<%= work.slug %>" required pattern="[a-z0-9][a-z0-9\-_]*" />
+  <label><%= t('label_genre') %></label><input name="genre" value="<%= work.genre || '' %>" placeholder="<%= t('placeholder_genres') %>" />
+  <label><%= t('label_content_lang') %></label>
   <select name="lang">
-    <option value="ja" <%= (work.lang||'ja')==='ja'?'selected':'' %>>日本語（日语）</option>
-    <option value="zh" <%= work.lang==='zh'?'selected':'' %>>中文</option>
-    <option value="en" <%= work.lang==='en'?'selected':'' %>>English</option>
+    <option value="ja" <%= (work.lang||'ja')==='ja'?'selected':'' %>><%= t('lang_ja') %> (ja)</option>
+    <option value="zh" <%= work.lang==='zh'?'selected':'' %>><%= t('lang_zh') %> (zh)</option>
+    <option value="en" <%= work.lang==='en'?'selected':'' %>><%= t('lang_en') %> (en)</option>
   </select>
-  <label>简介</label><textarea name="synopsis"><%= work.synopsis || '' %></textarea>
-  <label>封面图（重新上传可替换）</label>
+  <label><%= t('label_synopsis') %></label><textarea name="synopsis"><%= work.synopsis || '' %></textarea>
+  <label><%= t('label_cover_edit') %></label>
   <% if (work.cover) { %><div style="margin-bottom:8px"><img src="<%= work.cover %>" style="height:80px;border-radius:4px;border:1px solid var(--line)"></div><% } %>
   <input type="file" name="cover" accept="image/*" data-r2 data-kind="cover" data-url-field="coverUrl" />
   <p class="muted" data-upload-status aria-live="polite"></p>
   <p style="margin-top:16px">
-    <button type="submit" class="btn primary">保存</button>
-    <a class="btn ghost" href="/author">取消</a>
+    <button type="submit" class="btn primary"><%= t('btn_save') %></button>
+    <a class="btn ghost" href="/author"><%= t('btn_cancel') %></a>
   </p>
 </form>
 <script src="/static/js/r2-direct-upload.js" defer></script>
