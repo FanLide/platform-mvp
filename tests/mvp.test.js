@@ -702,7 +702,7 @@ describe('用户端专区与创作者入口', () => {
         bio: '偏好历史、悬疑和有声阅读。',
         avatarTone: 'green',
         bannerTone: 'night',
-        favoriteGenres: ['history', 'mystery'],
+        favoriteGenres: ['history', 'mystery', 'horror', 'business'],
         readingMode: 'audio',
         readingGoal: '每周 3 章',
         _csrf: csrf
@@ -714,7 +714,7 @@ describe('用户端专区与创作者入口', () => {
     assert.equal(user.name, 'Reader Name');
     assert.equal(user.profile.handle, 'reader-handle');
     assert.equal(user.profile.signature, '今晚读完下一章');
-    assert.deepEqual(user.profile.favoriteGenres, ['history', 'mystery']);
+    assert.deepEqual(user.profile.favoriteGenres, ['history', 'mystery', 'horror', 'business']);
     assert.equal(user.profile.readingMode, 'audio');
     assert.equal(user.profile.avatarTone, 'green');
     assert.equal(user.profile.bannerTone, 'night');
@@ -757,6 +757,7 @@ describe('用户端专区与创作者入口', () => {
     const data = require('../lib/db').read();
     const user = data.users.find((u) => u.email === email);
     assert.equal(user.authorProfile.status, 'draft');
+    assert.equal(user.authorProfile.displayName, '');
     assert.equal(user.authorProfile.authorType, 'both');
     assert.deepEqual(user.authorProfile.genres, ['history', 'sci-fi']);
     assert.equal(user.authorProfile.ageRange, '25-34');

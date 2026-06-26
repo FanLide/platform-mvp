@@ -224,17 +224,51 @@ function workReachedReaderCount(d, workId) {
   const chapterIds = new Set((d.chapters || []).filter((c) => c.workId === workId && !c.hidden).map((c) => c.id));
   return new Set((d.progress || []).filter((p) => chapterIds.has(p.chapterId)).map((p) => p.userId)).size;
 }
+function resumeChapterFromData(d, workId, userId) {
+  const chapterIds = new Set((d.chapters || []).filter((c) => c.workId === workId && !c.hidden).map((c) => c.id));
+  const userProgress = (d.progress || []).filter((p) => p.userId === userId && chapterIds.has(p.chapterId));
+  if (!userProgress.length) return null;
+  const latest = userProgress.reduce((best, p) => ((p.updatedAt || 0) > (best.updatedAt || 0) ? p : best));
+  return d.chapters.find((c) => c.id === latest.chapterId) || null;
+}
+function libraryItemsFromData(d, userId) {
+  return (d.library || [])
+    .filter((l) => l.userId === userId)
+    .map((l) => {
+      const work = d.works.find((w) => w.id === l.workId);
+      if (!isPublicWork(work)) return null;
+      return { work, resume: resumeChapterFromData(d, work.id, userId) };
+    })
+    .filter(Boolean);
+}
+function readingHistoryFromData(d, userId) {
+  const seen = new Set();
+  return (d.progress || [])
+    .filter((p) => p.userId === userId)
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+    .filter((p) => (seen.has(p.chapterId) ? false : (seen.add(p.chapterId), true)))
+    .slice(0, 40)
+    .map((p) => {
+      const ch = d.chapters.find((c) => c.id === p.chapterId);
+      if (!isPublicChapter(ch)) return null;
+      const work = d.works.find((w) => w.id === ch.workId);
+      if (!isPublicWork(work)) return null;
+      return { work, ch, variant: p.variant, position: p.position, updatedAt: p.updatedAt };
+    })
+    .filter(Boolean);
+}
 function authorMetrics(d, authorId) {
   const authorWorks = (d.works || []).filter((w) => w.authorId === authorId);
   const workIds = new Set(authorWorks.map((w) => w.id));
   const publicWorkIds = new Set(authorWorks.filter(isPublicWork).map((w) => w.id));
   const chapters = (d.chapters || []).filter((c) => workIds.has(c.workId));
   const publicChapters = (d.chapters || []).filter((c) => publicWorkIds.has(c.workId) && !c.hidden);
+  const publicChapterIds = new Set(publicChapters.map((c) => c.id));
   const reviews = (d.reviews || []).filter((r) => workIds.has(r.workId));
   const publicReviews = reviews.filter((r) => publicWorkIds.has(r.workId));
   const ratingSum = publicReviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0);
   const reachedReaders = new Set((d.progress || [])
-    .filter((p) => publicChapters.some((c) => c.id === p.chapterId))
+    .filter((p) => publicChapterIds.has(p.chapterId))
     .map((p) => p.userId));
   const countsByStatus = authorWorks.reduce((acc, w) => {
     acc[w.status || 'draft'] = (acc[w.status || 'draft'] || 0) + 1;
@@ -266,8 +300,9 @@ function workStats(d, work) {
   };
 }
 function readerProfileSummary(d, userId) {
-  const recentProgress = readingHistory(userId).slice(0, 5);
-  const library = libraryItems(userId).slice(0, 6);
+  const allLibraryItems = libraryItemsFromData(d, userId);
+  const recentProgress = readingHistoryFromData(d, userId).slice(0, 5);
+  const library = allLibraryItems.slice(0, 6);
   const visibleFollowedWorks = (d.workFollows || [])
     .filter((f) => f.userId === userId)
     .map((f) => {
@@ -297,7 +332,7 @@ function readerProfileSummary(d, userId) {
     followedAuthors: visibleFollowedAuthors.slice(0, 6),
     myReviews,
     stats: {
-      libraryCount: libraryItems(userId).length,
+      libraryCount: allLibraryItems.length,
       followedWorkCount: visibleFollowedWorks.length,
       followedAuthorCount: visibleFollowedAuthors.length,
       reviewCount: (d.reviews || []).filter((r) => r.userId === userId).length,
@@ -406,6 +441,7 @@ function revisionReviewItems(d) {
     .sort((a, b) => (b.revision.createdAt || 0) - (a.revision.createdAt || 0));
 }
 function ensureInviteCode(d, user) {
+  const before = user.inviteCode || '';
   if (!user.inviteCode) user.inviteCode = ('U' + user.id).replace(/[^a-z0-9]/gi, '').slice(0, 10).toUpperCase();
   let code = user.inviteCode;
   let n = 1;
@@ -414,7 +450,7 @@ function ensureInviteCode(d, user) {
     n++;
   }
   user.inviteCode = code;
-  return code;
+  return before !== user.inviteCode;
 }
 function safeLocalPath(raw, fallback = '/') {
   const value = String(raw || '').trim();
@@ -1009,13 +1045,13 @@ app.post('/reset-password/:token', csrf.protect, (req, res) => {
 app.get('/profile', auth.requireLogin, (req, res) => {
   const d = db.read();
   const fullUser = d.users.find((u) => u.id === req.user.id);
-  if (fullUser) ensureInviteCode(d, fullUser);
+  const dirty = fullUser ? ensureInviteCode(d, fullUser) : false;
   const authorApplication = (d.authorApplications || []).find((a) => a.userId === req.user.id) || null;
   const readerSummary = readerProfileSummary(d, req.user.id);
   const authorSummary = fullUser && fullUser.authorProfile && fullUser.authorProfile.status === 'approved'
     ? authorMetrics(d, fullUser.id)
     : null;
-  db.write(d);
+  if (dirty) db.write(d);
   res.render('profile', { msg: req.query.msg || null, error: req.query.error || null, fullUser, authorApplication, readerSummary, authorSummary, noindex: true });
 });
 
@@ -1042,7 +1078,7 @@ app.post('/profile/details', auth.requireLogin, csrf.protect, (req, res) => {
   const favoriteGenres = Array.isArray(req.body.favoriteGenres)
     ? req.body.favoriteGenres
     : (req.body.favoriteGenres ? [req.body.favoriteGenres] : []);
-  const allowedGenres = ['fantasy', 'romance', 'history', 'sci-fi', 'mystery', 'slice-of-life'];
+  const allowedGenres = AUTHOR_GENRES;
   const readingMode = ['text', 'audio', 'video', 'mixed'].includes(req.body.readingMode) ? req.body.readingMode : '';
   const readingGoal = String(req.body.readingGoal || '').trim().slice(0, 40);
   const d = db.read();
