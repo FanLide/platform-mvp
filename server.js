@@ -95,6 +95,10 @@ app.use(auth.attachUser(db));
 app.use(i18n.middleware());
 app.use(labels.middleware());
 app.use(csrf.middleware());
+app.use((req, res, next) => {
+  res.locals.baseUrl = BASE_URL;
+  next();
+});
 
 // ---------- 登录限流（内存，MVP 用；生产换 Redis） ----------
 const _loginAttempts = new Map();

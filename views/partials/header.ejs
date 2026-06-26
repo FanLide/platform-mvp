@@ -8,7 +8,11 @@
   <%
     var _title    = (typeof pageTitle  !== 'undefined' && pageTitle)  ? pageTitle  : t('site_name');
     var _desc     = (typeof metaDesc   !== 'undefined' && metaDesc)   ? metaDesc   : t('meta_default_description');
-    var _image    = (typeof ogImage    !== 'undefined' && ogImage)    ? ogImage    : '';
+    var _defaultImg = (typeof baseUrl !== 'undefined' ? baseUrl : '') + '/static/logo.png';
+    var _image    = (typeof ogImage    !== 'undefined' && ogImage)    ? ogImage    : _defaultImg;
+    if (_image && !_image.startsWith('http://') && !_image.startsWith('https://')) {
+      _image = (typeof baseUrl !== 'undefined' ? baseUrl : '') + _image;
+    }
     var _url      = (typeof canonical  !== 'undefined' && canonical)  ? canonical  : '';
     var _type     = (typeof ogType     !== 'undefined' && ogType)     ? ogType     : 'website';
     var _noindex  = (typeof noindex    !== 'undefined' && noindex);
