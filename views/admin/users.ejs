@@ -1,0 +1,167 @@
+<%- include('../partials/header', { pageTitle: '用户管理', noindex: true }) %>
+
+<style>
+  .admin-users-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 20px;
+  }
+  .admin-users-search {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) auto;
+    gap: 8px;
+    margin: 18px 0;
+  }
+  .admin-users-table-wrap { overflow-x: auto; }
+  .user-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .user-status::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ok);
+  }
+  .user-status.suspended {
+    color: var(--danger);
+    border-color: rgba(192,80,80,0.45);
+  }
+  .user-status.suspended::before { background: var(--danger); }
+  .role-select-form {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 180px;
+  }
+  .role-select-form select { min-width: 86px; }
+  .suspend-form {
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) auto;
+    gap: 6px;
+    min-width: 260px;
+  }
+  .admin-users-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  @media (max-width: 760px) {
+    .admin-users-head { flex-direction: column; }
+    .admin-users-search { grid-template-columns: 1fr; }
+  }
+</style>
+
+<% const ERRORS = {
+  user_not_found: '用户不存在。',
+  last_admin_role: '不能降级最后一个有效管理员。',
+  last_admin_suspend: '不能封禁最后一个有效管理员。'
+}; %>
+<% const MESSAGES = {
+  role_updated: '角色已更新。',
+  user_suspended: '用户已封禁。',
+  user_unsuspended: '用户已解封。'
+}; %>
+<% const AUTHOR_STATUS = { none:'无', draft:'意向草稿', pending:'待审核', approved:'已通过', rejected:'已拒绝' }; %>
+
+<div class="admin-users-head">
+  <div>
+    <h1 style="margin:0">后台 · 用户管理</h1>
+    <p class="muted" style="margin:6px 0 0">当前有效管理员：<%= activeAdmins %> 个。角色变更和封禁操作会写入审计日志。</p>
+  </div>
+  <a class="btn ghost" href="/admin">返回内容管理</a>
+</div>
+
+<% if (msg) { %><p style="color:var(--ok);font-size:14px"><%= MESSAGES[msg] || msg %></p><% } %>
+<% if (error) { %><p class="err"><%= ERRORS[error] || error %></p><% } %>
+
+<form class="admin-users-search" method="get" action="/admin/users">
+  <input name="q" value="<%= q %>" placeholder="搜索邮箱、昵称、用户 ID、邀请码">
+  <button class="btn primary">搜索</button>
+</form>
+
+<div class="panel admin-users-table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>用户</th>
+        <th>状态</th>
+        <th>作者 / 内容</th>
+        <th>注册时间</th>
+        <th>角色</th>
+        <th>封禁</th>
+      </tr>
+    </thead>
+    <tbody>
+    <% users.forEach(function(u){ %>
+      <tr>
+        <td>
+          <strong><%= u.name || '(未命名)' %></strong>
+          <% if (u.id === currentUser.id) { %><span class="tag">当前账号</span><% } %>
+          <br>
+          <span class="muted"><%= u.email %></span>
+          <div class="muted" style="font-size:12px">ID: <%= u.id %><% if (u.inviteCode) { %> · 邀请码 <%= u.inviteCode %><% } %></div>
+        </td>
+        <td>
+          <span class="user-status <%= u.suspended ? 'suspended' : '' %>"><%= u.suspended ? '已封禁' : '正常' %></span>
+          <div class="muted" style="font-size:12px;margin-top:4px">
+            邮箱：<%= u.emailVerified ? '已验证' : '未验证' %>
+          </div>
+          <% if (u.suspended && u.suspendReason) { %>
+            <div class="muted" style="font-size:12px;margin-top:4px">原因：<%= u.suspendReason %></div>
+          <% } %>
+        </td>
+        <td>
+          <span class="tag"><%= AUTHOR_STATUS[u.authorStatus] || u.authorStatus %></span>
+          <div class="muted" style="font-size:12px;margin-top:4px">作品：<%= u.authoredWorks %></div>
+          <% if (u.authorApplication) { %>
+            <div class="muted" style="font-size:12px">申请：<%= u.authorApplication.status %></div>
+          <% } %>
+        </td>
+        <td><%= u.createdAt ? new Date(u.createdAt).toLocaleString('ja-JP') : '-' %></td>
+        <td>
+          <form class="role-select-form" method="post" action="/admin/users/<%= u.id %>/role">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="q" value="<%= q %>">
+            <select name="role">
+              <option value="user" <%= u.role !== 'admin' ? 'selected' : '' %>>user</option>
+              <option value="admin" <%= u.role === 'admin' ? 'selected' : '' %>>admin</option>
+            </select>
+            <button class="btn sm ghost" type="submit">保存</button>
+          </form>
+        </td>
+        <td>
+          <div class="admin-users-actions">
+            <% if (u.suspended) { %>
+              <form method="post" action="/admin/users/<%= u.id %>/unsuspend">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="q" value="<%= q %>">
+                <button class="btn sm primary" type="submit">解封</button>
+              </form>
+            <% } else { %>
+              <form class="suspend-form" method="post" action="/admin/users/<%= u.id %>/suspend" onsubmit="return confirm('确认封禁 <%= u.email %>？')">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="q" value="<%= q %>">
+                <input name="reason" placeholder="封禁原因（可选）">
+                <button class="btn sm ghost" style="color:var(--danger)" type="submit">封禁</button>
+              </form>
+            <% } %>
+          </div>
+        </td>
+      </tr>
+    <% }) %>
+    <% if (!users.length) { %><tr><td colspan="6" class="muted">没有匹配用户。</td></tr><% } %>
+    </tbody>
+  </table>
+</div>
+
+<%- include('../partials/footer') %>

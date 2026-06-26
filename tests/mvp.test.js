@@ -364,6 +364,157 @@ describe('基础监控', () => {
   });
 });
 
+describe('后台用户管理', () => {
+  it('管理员可搜索用户、晋升 admin、封禁并解封账号', async () => {
+    const admin = await freshAdminAgent();
+    const target = await freshAgent('managed-pass-123');
+
+    let res = await admin.agent.get('/admin/users?q=' + encodeURIComponent(target.email));
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes(target.email));
+    assert.ok(res.text.includes('用户管理'));
+
+    res = await admin.agent.post('/admin/users/' + require('../lib/db').read().users.find((u) => u.email === target.email).id + '/role').type('form')
+      .send({ role: 'admin', q: target.email, _csrf: admin.csrf });
+    assert.equal(res.status, 302);
+
+    let data = require('../lib/db').read();
+    let targetUser = data.users.find((u) => u.email === target.email);
+    assert.equal(targetUser.role, 'admin');
+
+    res = await admin.agent.post('/admin/users/' + targetUser.id + '/suspend').type('form')
+      .send({ reason: 'abuse check', q: target.email, _csrf: admin.csrf });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    targetUser = data.users.find((u) => u.email === target.email);
+    assert.equal(targetUser.suspended, true);
+    assert.equal(targetUser.suspendReason, 'abuse check');
+    assert.ok(data.auditLogs.some((log) => log.action === 'user.suspend' && log.targetId === targetUser.id));
+
+    res = await target.agent.get('/profile');
+    assert.equal(res.status, 302);
+    assert.ok(res.headers.location.startsWith('/login?next='));
+
+    const loginPage = await request(app).get('/login');
+    const csrf = cookieVal(loginPage, 'csrf');
+    res = await request(app).post('/login').set('Cookie', `csrf=${csrf}`).type('form')
+      .send({ email: target.email, password: 'managed-pass-123', next: '/', _csrf: csrf });
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('账号已被封禁'));
+
+    res = await admin.agent.post('/admin/users/' + targetUser.id + '/unsuspend').type('form')
+      .send({ q: target.email, _csrf: admin.csrf });
+    assert.equal(res.status, 302);
+
+    data = require('../lib/db').read();
+    targetUser = data.users.find((u) => u.email === target.email);
+    assert.equal(targetUser.suspended, false);
+  });
+
+  it('不能降级或封禁最后一个有效管理员', async () => {
+    const admin = await freshAdminAgent();
+    const db = require('../lib/db');
+    const data = db.read();
+    data.users.forEach((u) => {
+      u.role = u.email === admin.email ? 'admin' : 'user';
+      u.suspended = false;
+    });
+    db.write(data);
+
+    const adminUser = db.read().users.find((u) => u.email === admin.email);
+    let res = await admin.agent.post('/admin/users/' + adminUser.id + '/role').type('form')
+      .send({ role: 'user', _csrf: admin.csrf });
+    assert.equal(res.status, 302);
+    assert.ok(res.headers.location.includes('last_admin_role'));
+    assert.equal(db.read().users.find((u) => u.id === adminUser.id).role, 'admin');
+
+    res = await admin.agent.post('/admin/users/' + adminUser.id + '/suspend').type('form')
+      .send({ reason: 'last admin', _csrf: admin.csrf });
+    assert.equal(res.status, 302);
+    assert.ok(res.headers.location.includes('last_admin_suspend'));
+    assert.equal(db.read().users.find((u) => u.id === adminUser.id).suspended, false);
+  });
+});
+
+describe('内容下架', () => {
+  it('管理员可下架/恢复已发布作品，前台不可见', async () => {
+    const admin = await freshAdminAgent();
+    const db = require('../lib/db');
+    let data = db.read();
+    const work = data.works.find((w) => w.id === 'w_honnoji');
+    work.status = 'completed';
+    db.write(data);
+
+    let res = await request(app).get('/work/' + work.slug);
+    assert.equal(res.status, 200);
+
+    res = await admin.agent.post('/admin/work/' + work.id + '/unlist').type('form')
+      .send({ reason: 'temporary takedown', _csrf: admin.csrf });
+    assert.equal(res.status, 302);
+
+    data = db.read();
+    const unlisted = data.works.find((w) => w.id === work.id);
+    assert.equal(unlisted.status, 'unlisted');
+    assert.equal(unlisted.previousStatus, 'completed');
+    assert.ok(data.auditLogs.some((log) => log.action === 'work.unlist' && log.targetId === work.id));
+
+    res = await request(app).get('/work/' + work.slug);
+    assert.equal(res.status, 404);
+    res = await request(app).get('/');
+    assert.equal(res.status, 200);
+    assert.ok(!res.text.includes('/work/' + work.slug));
+
+    res = await admin.agent.post('/admin/work/' + work.id + '/restore').type('form')
+      .send({ _csrf: admin.csrf });
+    assert.equal(res.status, 302);
+    assert.equal(db.read().works.find((w) => w.id === work.id).status, 'completed');
+
+    res = await request(app).get('/work/' + work.slug);
+    assert.equal(res.status, 200);
+  });
+
+  it('管理员可隐藏/恢复章节，前台章节与作品目录不可见', async () => {
+    const admin = await freshAdminAgent();
+    const db = require('../lib/db');
+    let data = db.read();
+    const work = data.works.find((w) => w.id === 'w_honnoji');
+    work.status = 'serializing';
+    const ch = data.chapters.find((c) => c.id === 'c_prologue');
+    ch.hidden = false;
+    db.write(data);
+
+    let res = await request(app).get('/chapter/' + ch.id);
+    assert.equal(res.status, 200);
+
+    res = await admin.agent.post('/admin/chapter/' + ch.id + '/hide').type('form')
+      .send({ reason: 'content issue', _csrf: admin.csrf });
+    assert.equal(res.status, 302);
+
+    data = db.read();
+    assert.equal(data.chapters.find((c) => c.id === ch.id).hidden, true);
+    assert.ok(data.auditLogs.some((log) => log.action === 'chapter.hide' && log.targetId === ch.id));
+
+    res = await request(app).get('/chapter/' + ch.id);
+    assert.equal(res.status, 404);
+    res = await request(app).get('/work/' + work.slug);
+    assert.equal(res.status, 200);
+    assert.ok(!res.text.includes('/chapter/' + ch.id));
+
+    res = await admin.agent.get('/admin');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('已隐藏'));
+
+    res = await admin.agent.post('/admin/chapter/' + ch.id + '/restore').type('form')
+      .send({ _csrf: admin.csrf });
+    assert.equal(res.status, 302);
+    assert.equal(db.read().chapters.find((c) => c.id === ch.id).hidden, false);
+
+    res = await request(app).get('/chapter/' + ch.id);
+    assert.equal(res.status, 200);
+  });
+});
+
 // ════════════════════════════════════════════════════════════════
 // 8. 媒体库
 // ════════════════════════════════════════════════════════════════
@@ -567,6 +718,22 @@ describe('用户端专区与创作者入口', () => {
     assert.equal(user.profile.readingMode, 'audio');
     assert.equal(user.profile.avatarTone, 'green');
     assert.equal(user.profile.bannerTone, 'night');
+
+    const other = await freshAgent();
+    const r1 = await other.agent.get('/profile');
+    const csrf2 = cookieVal(r1, 'csrf') || other.csrf;
+    const duplicate = await other.agent.post('/profile/details').type('form')
+      .send({
+        name: 'Other Reader',
+        handle: 'reader-handle',
+        signature: '',
+        bio: '',
+        avatarTone: 'gold',
+        bannerTone: 'library',
+        _csrf: csrf2
+      });
+    assert.equal(duplicate.status, 302);
+    assert.ok(duplicate.headers.location.includes('err_handle_taken'));
   });
 
   it('注册时可保存作者意向、题材和年龄段', async () => {
@@ -847,5 +1014,99 @@ describe('用户端专区与创作者入口', () => {
     assert.equal(ch.index, 2);
     assert.equal(ch.variants.text, '新正文');
     assert.equal(data.contentRevisions.find((r) => r.id === revision.id).status, 'approved');
+  });
+
+  it('读者可关注作品和作者，个人中心与作者工作台展示统计', async () => {
+    const author = await freshAgent();
+    const reader = await freshAgent();
+    const db = require('../lib/db');
+    let data = db.read();
+    const authorUser = data.users.find((u) => u.email === author.email);
+    const readerUser = data.users.find((u) => u.email === reader.email);
+    authorUser.authorProfile = {
+      status: 'approved',
+      displayName: '关注测试作者',
+      authorType: 'novel',
+      genres: ['history'],
+      ageRange: '25-34',
+      bio: '关注统计测试作者',
+      updatedAt: Date.now()
+    };
+    const work = {
+      id: 'w_follow_' + Date.now(),
+      slug: 'follow-work-' + Date.now(),
+      title: '关注测试作品',
+      genre: '历史',
+      lang: 'zh',
+      synopsis: '用于测试作品关注和作者关注',
+      cover: '',
+      priceType: 'free',
+      status: 'serializing',
+      authorId: authorUser.id,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    const chapter = {
+      id: 'c_follow_' + Date.now(),
+      workId: work.id,
+      title: '第一章',
+      index: 1,
+      access: 'free',
+      authorId: authorUser.id,
+      variants: { text: '关注测试正文', texts: { zh: '关注测试正文', ja: '', en: '' }, audioUrl: '', videoUrl: '', imageUrls: [] },
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    data.works.push(work);
+    data.chapters.push(chapter);
+    db.write(data);
+
+    let res = await reader.agent.get('/work/' + work.slug);
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('关注测试作者'));
+    assert.ok(res.text.includes('关注作品'));
+    assert.ok(res.text.includes('关注作者'));
+
+    res = await reader.agent.post('/work/' + work.id + '/follow').type('form').send({ _csrf: reader.csrf });
+    assert.equal(res.status, 302);
+    res = await reader.agent.post('/authors/' + authorUser.id + '/follow').type('form').send({ _csrf: reader.csrf });
+    assert.equal(res.status, 302);
+    res = await reader.agent.post('/library/' + work.id).type('form').send({ _csrf: reader.csrf });
+    assert.equal(res.status, 302);
+    res = await reader.agent.post('/work/' + work.id + '/review').type('form').send({ _csrf: reader.csrf, rating: '5', body: '值得关注' });
+    assert.equal(res.status, 302);
+    res = await reader.agent.post('/api/progress')
+      .set('X-CSRF-Token', reader.csrf)
+      .send({ chapterId: chapter.id, variant: 'text', position: 24 });
+    assert.equal(res.status, 200);
+
+    data = db.read();
+    assert.ok(data.workFollows.some((f) => f.userId === readerUser.id && f.workId === work.id));
+    assert.ok(data.authorFollows.some((f) => f.userId === readerUser.id && f.authorId === authorUser.id));
+
+    res = await reader.agent.get('/profile');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('关注作品'));
+    assert.ok(res.text.includes('关注测试作品'));
+    assert.ok(res.text.includes('关注作者'));
+    assert.ok(res.text.includes('关注测试作者'));
+    assert.ok(res.text.includes('我的评价'));
+    assert.ok(res.text.includes('值得关注'));
+
+    res = await author.agent.get('/author');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('作者关注者'));
+    assert.ok(res.text.includes('作品关注'));
+    assert.ok(res.text.includes('触达读者'));
+    assert.ok(res.text.includes('关注测试作品'));
+    assert.ok(res.text.includes('均分'));
+
+    res = await reader.agent.post('/work/' + work.id + '/follow/remove').type('form').send({ _csrf: reader.csrf });
+    assert.equal(res.status, 302);
+    res = await reader.agent.post('/authors/' + authorUser.id + '/follow/remove').type('form').send({ _csrf: reader.csrf });
+    assert.equal(res.status, 302);
+    data = db.read();
+    assert.ok(!data.workFollows.some((f) => f.userId === readerUser.id && f.workId === work.id));
+    assert.ok(!data.authorFollows.some((f) => f.userId === readerUser.id && f.authorId === authorUser.id));
   });
 });

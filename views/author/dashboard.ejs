@@ -18,11 +18,27 @@
     <div class="stat-label">连载中</div>
     <div class="stat-value" style="color:var(--ok)"><%= works.filter(w=>w.status==='serializing').length || 0 %></div>
   </div>
+  <div class="stat-card">
+    <div class="stat-label">作者关注者</div>
+    <div class="stat-value"><%= authorSummary.authorFollowerCount || 0 %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">作品关注</div>
+    <div class="stat-value"><%= authorSummary.totalWorkFollowers || 0 %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">触达读者</div>
+    <div class="stat-value"><%= authorSummary.reachedReaderCount || 0 %></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">评价</div>
+    <div class="stat-value"><%= authorSummary.totalReviews || 0 %></div>
+  </div>
 </div>
 
 <% const STATUS_LABEL = { draft:'草稿', pending_review:'待审核', serializing:'已发布', completed:'已完结', unlisted:'已下架' }; %>
 <% const STATUS_PILL = { draft:'free', pending_review:'paid', serializing:'free', completed:'free', unlisted:'paid' }; %>
-<% works.forEach(function(w){ var chs = chaptersOf(w.id); %>
+<% works.forEach(function(w){ var chs = chaptersOf(w.id); var stats = workStatsById[w.id] || {}; %>
   <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:20px;">
     <div style="display:flex;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);">
       <span style="flex:1;">作品</span><span style="width:120px;">状态</span><span style="width:90px;">章节</span><span style="width:140px;text-align:right;">操作</span>
@@ -31,6 +47,13 @@
       <div style="flex:1;">
         <strong><%= w.title %></strong>
         <span class="muted" style="margin-left:6px;">/<%= w.slug %></span>
+        <div class="author-work-metrics">
+          <span>关注 <%= stats.followers || 0 %></span>
+          <span>书架 <%= stats.libraryAdds || 0 %></span>
+          <span>触达 <%= stats.reachedReaders || 0 %></span>
+          <span>评价 <%= stats.reviews || 0 %></span>
+          <span>均分 <%= stats.averageRating || '0.0' %></span>
+        </div>
         <% if (w.reviewNote) { %><p class="muted" style="margin:4px 0 0">审核备注：<%= w.reviewNote %></p><% } %>
       </div>
       <div style="width:120px;">

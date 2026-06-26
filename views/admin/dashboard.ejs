@@ -86,6 +86,7 @@
   <h1 class="dashboard-h1">后台 · 内容管理</h1>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <a class="btn ghost" href="/admin/authors">作者审核</a>
+    <a class="btn ghost" href="/admin/users">用户管理</a>
     <a class="btn ghost" href="/admin/content-review">内容审核</a>
     <a class="btn ghost" href="/admin/revisions">改稿审核</a>
     <a class="btn ghost" href="/admin/hero-images">Hero 图片</a>
@@ -177,6 +178,19 @@
       <div style="display:flex;gap:6px;flex-shrink:0">
         <a class="btn sm" href="/admin/work/<%= w.id %>/chapter/new">+ 章节</a>
         <a class="btn sm ghost" href="/admin/work/<%= w.id %>/edit">编辑</a>
+        <% if (w.status === 'unlisted') { %>
+          <form method="post" action="/admin/work/<%= w.id %>/restore"
+                onsubmit="return confirm('恢复《<%= w.title %>》到前台可见？')">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn sm primary">恢复</button>
+          </form>
+        <% } else if (w.status === 'serializing' || w.status === 'completed') { %>
+          <form method="post" action="/admin/work/<%= w.id %>/unlist"
+                onsubmit="return confirm('下架《<%= w.title %>》？前台将不可见。')">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn sm ghost" style="color:#dc2626">下架</button>
+          </form>
+        <% } %>
         <form method="post" action="/admin/work/<%= w.id %>/delete"
               onsubmit="return confirm('删除《<%= w.title %>》及其所有章节？此操作不可恢复。')">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -191,7 +205,10 @@
         <% chs.forEach(function(c){ %>
           <tr>
             <td><%= c.index %></td>
-            <td><a href="/chapter/<%= c.id %>"><%= c.title %></a></td>
+            <td>
+              <a href="<%= c.hidden ? ('/admin/chapter/' + c.id + '/edit') : ('/chapter/' + c.id) %>"><%= c.title %></a>
+              <% if (c.hidden) { %><span class="tag" style="color:#dc2626">已隐藏</span><% } %>
+            </td>
             <td>
               <% if(c.variants.text){ %><span title="文字">📄</span><% } %>
               <% if(c.variants.audioUrl){ %><span title="音频">🎧</span><% } %>
@@ -200,6 +217,18 @@
             <td><span class="pill <%= c.access %>"><%= c.access %></span></td>
             <td style="display:flex;gap:6px">
               <a class="btn sm ghost" href="/admin/chapter/<%= c.id %>/edit">编辑</a>
+              <% if (c.hidden) { %>
+                <form method="post" action="/admin/chapter/<%= c.id %>/restore">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="btn sm primary">恢复</button>
+                </form>
+              <% } else { %>
+                <form method="post" action="/admin/chapter/<%= c.id %>/hide"
+                      onsubmit="return confirm('隐藏章节「<%= c.title %>」？前台将不可见。')">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="btn sm ghost" style="color:#dc2626">隐藏</button>
+                </form>
+              <% } %>
               <form method="post" action="/admin/chapter/<%= c.id %>/delete"
                     onsubmit="return confirm('删除章节「<%= c.title %>」？')">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">

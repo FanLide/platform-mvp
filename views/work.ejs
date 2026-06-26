@@ -18,10 +18,40 @@ function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charC
       <span class="tag"><%= work.genre || t('uncategorized') %></span>
       <span class="stars">★ <%= rating.weighted %></span>
       <span class="muted" style="font-size:13px">（<%= rating.count %> 人評価）</span>
+      <span class="muted" style="font-size:13px">关注 <%= workFollowerCount %></span>
     </div>
+    <% if (author) { %>
+      <div class="work-author-strip">
+        <div>
+          <div class="muted" style="font-size:12px">作者</div>
+          <strong><%= author.authorProfile.displayName || author.name %></strong>
+          <span class="muted" style="font-size:13px"> · <%= authorFollowerCount %> 人关注</span>
+        </div>
+        <% if (currentUser && currentUser.id !== author.id) { %>
+          <% if (isAuthorFollowed) { %>
+            <form method="post" action="/authors/<%= author.id %>/follow/remove">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn sm ghost">已关注作者</button>
+            </form>
+          <% } else { %>
+            <form method="post" action="/authors/<%= author.id %>/follow">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn sm primary">关注作者</button>
+            </form>
+          <% } %>
+        <% } else if (!currentUser) { %>
+          <a class="btn sm ghost" href="/login?next=/work/<%= work.slug %>">登录后关注作者</a>
+        <% } %>
+      </div>
+    <% } %>
     <p class="muted"><%= work.synopsis %></p>
     <div class="row" style="flex-wrap:wrap;gap:8px">
       <% if (currentUser) { %>
+        <% if (isWorkFollowed) { %>
+          <form method="post" action="/work/<%= work.id %>/follow/remove"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm ghost">已关注作品</button></form>
+        <% } else { %>
+          <form method="post" action="/work/<%= work.id %>/follow"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm primary">关注作品</button></form>
+        <% } %>
         <% if (inLibrary) { %>
           <form method="post" action="/library/<%= work.id %>/remove"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm"><%= t('btn_in_library') %></button></form>
         <% } else { %>
@@ -33,6 +63,7 @@ function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charC
           <a class="btn sm" href="/chapter/<%= chapters[0].id %>"><%= t('btn_start_reading') %></a>
         <% } %>
       <% } else { %>
+        <a class="btn sm primary" href="/login?next=/work/<%= work.slug %>">登录后关注</a>
         <a class="btn sm" href="/login?next=/work/<%= work.slug %>"><%= t('btn_login_library') %></a>
         <% if (chapters.length > 0) { %><a class="btn sm" href="/chapter/<%= chapters[0].id %>"><%= t('btn_start_reading') %></a><% } %>
       <% } %>

@@ -114,7 +114,110 @@
 
   <div class="profile-main">
 
-    <div class="panel profile-edit-panel">
+    <div class="profile-dashboard-grid">
+      <div class="panel profile-info-card">
+        <h2>基本信息</h2>
+        <dl class="profile-info-list">
+          <div><dt>昵称</dt><dd><%= displayName %></dd></div>
+          <div><dt>用户名</dt><dd><%= profile.handle ? ('@' + profile.handle) : '未设置' %></dd></div>
+          <div><dt>会员</dt><dd><%= fullUser && fullUser.member ? '会员读者' : '普通读者' %></dd></div>
+          <div><dt>加入时间</dt><dd><%= fullUser && fullUser.createdAt ? new Date(fullUser.createdAt).toLocaleDateString('ja-JP') : '-' %></dd></div>
+        </dl>
+      </div>
+      <div class="panel profile-info-card">
+        <h2>读者数据</h2>
+        <div class="profile-stat-grid">
+          <div><strong><%= readerSummary.stats.startedWorksCount %></strong><span>触达作品</span></div>
+          <div><strong><%= readerSummary.stats.libraryCount %></strong><span>书架</span></div>
+          <div><strong><%= readerSummary.stats.followedWorkCount %></strong><span>关注作品</span></div>
+          <div><strong><%= readerSummary.stats.followedAuthorCount %></strong><span>关注作者</span></div>
+          <div><strong><%= readerSummary.stats.reviewCount %></strong><span>评价</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel profile-info-card">
+      <h2>最近阅读</h2>
+      <% if (readerSummary.recentProgress.length) { %>
+        <div class="profile-activity-list">
+          <% readerSummary.recentProgress.forEach(function(item) { %>
+            <a href="/chapter/<%= item.ch.id %>">
+              <span><%= item.work.title %> · <%= item.ch.title %></span>
+              <em><%= new Date(item.updatedAt).toLocaleDateString('ja-JP', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) %></em>
+            </a>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <p class="muted">还没有阅读记录。</p>
+      <% } %>
+    </div>
+
+    <div class="profile-dashboard-grid">
+      <div class="panel profile-info-card">
+        <h2>关注作品</h2>
+        <% if (readerSummary.followedWorks.length) { %>
+          <div class="profile-activity-list">
+            <% readerSummary.followedWorks.forEach(function(item) { %>
+              <a href="/work/<%= item.work.slug %>"><span><%= item.work.title %></span><em><%= item.work.genre || '未分类' %></em></a>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <p class="muted">还没有关注作品。</p>
+        <% } %>
+      </div>
+      <div class="panel profile-info-card">
+        <h2>关注作者</h2>
+        <% if (readerSummary.followedAuthors.length) { %>
+          <div class="profile-activity-list">
+            <% readerSummary.followedAuthors.forEach(function(item) { %>
+              <div><span><%= item.author.authorProfile.displayName || item.author.name %></span><em><%= item.author.authorProfile.authorType || '作者' %></em></div>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <p class="muted">还没有关注作者。</p>
+        <% } %>
+      </div>
+    </div>
+
+    <div class="panel profile-info-card">
+      <h2>我的评价</h2>
+      <% if (readerSummary.myReviews.length) { %>
+        <div class="profile-activity-list">
+          <% readerSummary.myReviews.forEach(function(item) { %>
+            <a href="/work/<%= item.work.slug %>#reviews"><span><%= item.work.title %> · ★ <%= item.review.rating %></span><em><%= item.review.body || '无文字评价' %></em></a>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <p class="muted">还没有评价。</p>
+      <% } %>
+    </div>
+
+    <% if (authorSummary) { %>
+      <div class="panel profile-info-card">
+        <div class="section-head">
+          <div>
+            <p class="profile-kicker">Author Metrics</p>
+            <h2>作者数据</h2>
+          </div>
+          <a class="btn sm primary" href="/author">作者工作台</a>
+        </div>
+        <div class="profile-stat-grid">
+          <div><strong><%= authorSummary.workCount %></strong><span>作品</span></div>
+          <div><strong><%= authorSummary.chapterCount %></strong><span>章节</span></div>
+          <div><strong><%= authorSummary.authorFollowerCount %></strong><span>作者关注者</span></div>
+          <div><strong><%= authorSummary.totalWorkFollowers %></strong><span>作品关注</span></div>
+          <div><strong><%= authorSummary.totalLibraryAdds %></strong><span>书架收藏</span></div>
+          <div><strong><%= authorSummary.reachedReaderCount %></strong><span>触达读者</span></div>
+          <div><strong><%= authorSummary.totalReviews %></strong><span>评价</span></div>
+          <div><strong><%= authorSummary.averageRating %></strong><span>平均评分</span></div>
+        </div>
+        <p class="muted" style="font-size:12px;margin-bottom:0">触达读者基于 progress 记录的 distinct userId，不等于真实阅读量或完读人数。</p>
+      </div>
+    <% } %>
+
+    <details class="panel profile-edit-panel profile-settings-details">
+      <summary><span>编辑资料</span><span aria-hidden="true">›</span></summary>
+      <div class="profile-settings-body">
       <div class="section-head">
         <div>
           <p class="profile-kicker">Public Identity</p>
@@ -201,18 +304,8 @@
           </div>
         </fieldset>
       </form>
-    </div>
-
-    <div class="profile-preview-grid">
-      <div class="panel profile-note-card">
-        <h2>读者名片</h2>
-        <p><%= profile.bio || '补充简介后，其他读者能更快了解你的阅读口味。' %></p>
       </div>
-      <div class="panel profile-note-card">
-        <h2>小说站建议补充</h2>
-        <p>头像、用户名、签名、简介、偏好题材、常用阅读方式、阅读目标，已经覆盖读者互动和后续推荐需要。</p>
-      </div>
-    </div>
+    </details>
 
   </div>
 </div>

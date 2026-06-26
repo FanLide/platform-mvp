@@ -25,12 +25,26 @@ function publicWorks() {
   return works().filter((w) => ['serializing', 'completed'].includes(w.status));
 }
 
+function isPublicWork(work) {
+  return !!(work && ['serializing', 'completed'].includes(work.status));
+}
+
+function isPublicChapter(chapter) {
+  return !!(chapter && !chapter.hidden);
+}
+
 function findWork(slugOrId) {
   const d = db.read();
   return d.works.find((w) => w.slug === slugOrId || w.id === slugOrId);
 }
 
 function chaptersOf(workId) {
+  return db.read().chapters
+    .filter((c) => c.workId === workId && isPublicChapter(c))
+    .sort((a, b) => a.index - b.index);
+}
+
+function allChaptersOf(workId) {
   return db.read().chapters
     .filter((c) => c.workId === workId)
     .sort((a, b) => a.index - b.index);
@@ -70,9 +84,9 @@ function workHasShortVideo(workId) {
 function shortVideoItems() {
   const d = db.read();
   return d.chapters
-    .filter(chapterHasShortVideo)
+    .filter((ch) => isPublicChapter(ch) && chapterHasShortVideo(ch))
     .map((ch) => ({ ch, work: d.works.find((w) => w.id === ch.workId) }))
-    .filter((x) => x.work && ['serializing', 'completed'].includes(x.work.status))
+    .filter((x) => isPublicWork(x.work))
     .sort((a, b) => (b.ch.updatedAt || b.ch.createdAt || 0) - (a.ch.updatedAt || a.ch.createdAt || 0));
 }
 
@@ -81,7 +95,7 @@ function shortVideoItems() {
 /** 找最近阅读过的章节（用于"继续看"） */
 function getResumeChapter(workId, userId) {
   const d = db.read();
-  const chapterIds = new Set(d.chapters.filter((c) => c.workId === workId).map((c) => c.id));
+  const chapterIds = new Set(d.chapters.filter((c) => c.workId === workId && isPublicChapter(c)).map((c) => c.id));
   const userProgress = d.progress.filter((p) => p.userId === userId && chapterIds.has(p.chapterId));
   if (!userProgress.length) return null;
   const latest = userProgress.reduce((best, p) => (p.updatedAt > best.updatedAt ? p : best));
@@ -95,7 +109,7 @@ function libraryItems(userId) {
     .filter((l) => l.userId === userId)
     .map((l) => {
       const work = d.works.find((w) => w.id === l.workId);
-      if (!work) return null;
+      if (!isPublicWork(work)) return null;
       return { work, resume: getResumeChapter(work.id, userId) };
     })
     .filter(Boolean);
@@ -119,9 +133,9 @@ function readingHistory(userId) {
     .slice(0, 40)
     .map((p) => {
       const ch = d.chapters.find((c) => c.id === p.chapterId);
-      if (!ch) return null;
+      if (!isPublicChapter(ch)) return null;
       const work = d.works.find((w) => w.id === ch.workId);
-      if (!work) return null;
+      if (!isPublicWork(work)) return null;
       return { work, ch, variant: p.variant, position: p.position, updatedAt: p.updatedAt };
     })
     .filter(Boolean);
@@ -213,8 +227,11 @@ function resolveChapterText(c, preferredLang, requestedLang) {
 module.exports = {
   works,
   publicWorks,
+  isPublicWork,
+  isPublicChapter,
   findWork,
   chaptersOf,
+  allChaptersOf,
   findChapter,
   getProgress,
   libraryItems,

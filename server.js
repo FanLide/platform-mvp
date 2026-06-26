@@ -114,14 +114,19 @@ const content = require('./services/content');
 const {
   works,
   publicWorks,
+  isPublicWork,
+  isPublicChapter,
   findWork,
   chaptersOf,
+  allChaptersOf,
   chapterHasAudioBook,
   chapterHasShortVideo,
   workHasAudioBook,
   workHasShortVideo,
   shortVideoItems,
   getResumeChapter,
+  libraryItems,
+  readingHistory,
   ratingSummary,
   canAccess,
   CONTENT_LANGS,
@@ -185,6 +190,123 @@ function logAudit(d, req, action, targetType, targetId, targetLabel, details) {
     createdAt: Date.now()
   });
   d.auditLogs = d.auditLogs.slice(0, 500);
+}
+function activeAdminCount(d) {
+  return (d.users || []).filter((u) => u.role === 'admin' && !u.suspended).length;
+}
+function userAdminSummary(d, user) {
+  const authorApplication = (d.authorApplications || []).find((a) => a.userId === user.id);
+  const authoredWorks = (d.works || []).filter((w) => w.authorId === user.id).length;
+  return {
+    ...user,
+    authorApplication,
+    authoredWorks,
+    authorStatus: user.authorProfile && user.authorProfile.status || 'none',
+  };
+}
+function normalizeHandleInput(value) {
+  return String(value || '').trim().replace(/^@+/, '').toLowerCase().slice(0, 32);
+}
+function isValidHandle(handle) {
+  return !handle || /^[a-z0-9][a-z0-9_-]{2,31}$/.test(handle);
+}
+function isHandleTaken(d, handle, currentUserId) {
+  if (!handle) return false;
+  return (d.users || []).some((u) => u.id !== currentUserId && u.profile && u.profile.handle === handle);
+}
+function workFollowerCount(d, workId) {
+  return (d.workFollows || []).filter((f) => f.workId === workId).length;
+}
+function authorFollowerCount(d, authorId) {
+  return (d.authorFollows || []).filter((f) => f.authorId === authorId).length;
+}
+function workReachedReaderCount(d, workId) {
+  const chapterIds = new Set((d.chapters || []).filter((c) => c.workId === workId && !c.hidden).map((c) => c.id));
+  return new Set((d.progress || []).filter((p) => chapterIds.has(p.chapterId)).map((p) => p.userId)).size;
+}
+function authorMetrics(d, authorId) {
+  const authorWorks = (d.works || []).filter((w) => w.authorId === authorId);
+  const workIds = new Set(authorWorks.map((w) => w.id));
+  const publicWorkIds = new Set(authorWorks.filter(isPublicWork).map((w) => w.id));
+  const chapters = (d.chapters || []).filter((c) => workIds.has(c.workId));
+  const publicChapters = (d.chapters || []).filter((c) => publicWorkIds.has(c.workId) && !c.hidden);
+  const reviews = (d.reviews || []).filter((r) => workIds.has(r.workId));
+  const publicReviews = reviews.filter((r) => publicWorkIds.has(r.workId));
+  const ratingSum = publicReviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0);
+  const reachedReaders = new Set((d.progress || [])
+    .filter((p) => publicChapters.some((c) => c.id === p.chapterId))
+    .map((p) => p.userId));
+  const countsByStatus = authorWorks.reduce((acc, w) => {
+    acc[w.status || 'draft'] = (acc[w.status || 'draft'] || 0) + 1;
+    return acc;
+  }, {});
+  return {
+    authorFollowerCount: authorFollowerCount(d, authorId),
+    works: authorWorks,
+    workCount: authorWorks.length,
+    countsByStatus,
+    chapterCount: chapters.length,
+    totalWorkFollowers: (d.workFollows || []).filter((f) => publicWorkIds.has(f.workId)).length,
+    totalLibraryAdds: (d.library || []).filter((l) => publicWorkIds.has(l.workId)).length,
+    totalReviews: publicReviews.length,
+    averageRating: publicReviews.length ? (ratingSum / publicReviews.length).toFixed(1) : '0.0',
+    reachedReaderCount: reachedReaders.size,
+    pendingRevisions: (d.contentRevisions || []).filter((r) => workIds.has(r.workId) && r.status === 'pending').length,
+  };
+}
+function workStats(d, work) {
+  const reviews = (d.reviews || []).filter((r) => r.workId === work.id);
+  const ratingSum = reviews.reduce((sum, r) => sum + (Number(r.rating) || 0), 0);
+  return {
+    followers: workFollowerCount(d, work.id),
+    libraryAdds: (d.library || []).filter((l) => l.workId === work.id).length,
+    reviews: reviews.length,
+    averageRating: reviews.length ? (ratingSum / reviews.length).toFixed(1) : '0.0',
+    reachedReaders: workReachedReaderCount(d, work.id),
+  };
+}
+function readerProfileSummary(d, userId) {
+  const recentProgress = readingHistory(userId).slice(0, 5);
+  const library = libraryItems(userId).slice(0, 6);
+  const visibleFollowedWorks = (d.workFollows || [])
+    .filter((f) => f.userId === userId)
+    .map((f) => {
+      const work = d.works.find((w) => w.id === f.workId);
+      return isPublicWork(work) ? { follow: f, work } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => (b.follow.createdAt || 0) - (a.follow.createdAt || 0));
+  const visibleFollowedAuthors = (d.authorFollows || [])
+    .filter((f) => f.userId === userId)
+    .map((f) => {
+      const author = d.users.find((u) => u.id === f.authorId && u.authorProfile && u.authorProfile.status === 'approved');
+      return author ? { follow: f, author } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => (b.follow.createdAt || 0) - (a.follow.createdAt || 0));
+  const myReviews = (d.reviews || [])
+    .filter((r) => r.userId === userId)
+    .map((r) => ({ review: r, work: d.works.find((w) => w.id === r.workId) || null }))
+    .filter((x) => isPublicWork(x.work))
+    .sort((a, b) => (b.review.createdAt || 0) - (a.review.createdAt || 0))
+    .slice(0, 5);
+  return {
+    recentProgress,
+    library,
+    followedWorks: visibleFollowedWorks.slice(0, 6),
+    followedAuthors: visibleFollowedAuthors.slice(0, 6),
+    myReviews,
+    stats: {
+      libraryCount: libraryItems(userId).length,
+      followedWorkCount: visibleFollowedWorks.length,
+      followedAuthorCount: visibleFollowedAuthors.length,
+      reviewCount: (d.reviews || []).filter((r) => r.userId === userId).length,
+      startedWorksCount: new Set((d.progress || []).filter((p) => p.userId === userId).map((p) => {
+        const ch = d.chapters.find((c) => c.id === p.chapterId);
+        return ch && ch.workId;
+      }).filter(Boolean)).size,
+    }
+  };
 }
 function assetType(file) {
   if (!file || !file.mimetype) return 'file';
@@ -531,17 +653,24 @@ app.get('/shorts', (req, res) => {
 
 app.get('/work/:slug', (req, res) => {
   const work = findWork(req.params.slug);
-  if (!work) return res.status(404).send('作品不存在');
+  if (!isPublicWork(work)) return res.status(404).send('作品不存在');
+  const d = db.read();
   const chapters = chaptersOf(work.id);
   const rating = ratingSummary(work.id);
+  const author = work.authorId ? d.users.find((u) => u.id === work.authorId && u.authorProfile && u.authorProfile.status === 'approved') : null;
+  const isWorkFollowed = !!(req.user && (d.workFollows || []).some((f) => f.userId === req.user.id && f.workId === work.id));
+  const isAuthorFollowed = !!(req.user && author && (d.authorFollows || []).some((f) => f.userId === req.user.id && f.authorId === author.id));
   let inLibrary = false, resumeChapter = null;
   if (req.user) {
-    inLibrary = db.read().library.some((l) => l.userId === req.user.id && l.workId === work.id);
+    inLibrary = d.library.some((l) => l.userId === req.user.id && l.workId === work.id);
     resumeChapter = getResumeChapter(work.id, req.user.id);
   }
   const workNoindex = ['draft', 'unlisted'].includes(work.status);
   res.render('work', {
     work, chapters, rating, inLibrary, canAccess, resumeChapter, chapterHasAudioBook, chapterHasShortVideo,
+    author, isWorkFollowed, isAuthorFollowed,
+    workFollowerCount: workFollowerCount(d, work.id),
+    authorFollowerCount: author ? authorFollowerCount(d, author.id) : 0,
     availableTextLangs, contentLangLabels: CONTENT_LANG_LABELS,
     pageTitle: work.title + ' · 物語ライブラリ',
     metaDesc: (work.synopsis || '').slice(0, 160),
@@ -555,9 +684,9 @@ app.get('/work/:slug', (req, res) => {
 app.get('/short/:id', (req, res) => {
   const d = db.read();
   const ch = d.chapters.find((c) => c.id === req.params.id);
-  if (!ch || !chapterHasShortVideo(ch)) return res.status(404).send('短视频不存在');
+  if (!isPublicChapter(ch) || !chapterHasShortVideo(ch)) return res.status(404).send('短视频不存在');
   const work = d.works.find((w) => w.id === ch.workId);
-  if (!work) return res.status(404).send('作品不存在');
+  if (!isPublicWork(work)) return res.status(404).send('作品不存在');
   const list = chaptersOf(ch.workId).filter(chapterHasShortVideo);
   const idx = list.findIndex((c) => c.id === ch.id);
   const prev = list[idx - 1] || null;
@@ -581,8 +710,9 @@ app.get('/short/:id', (req, res) => {
 app.get('/chapter/:id', (req, res) => {
   const d = db.read();
   const ch = d.chapters.find((c) => c.id === req.params.id);
-  if (!ch) return res.status(404).send('章节不存在');
+  if (!isPublicChapter(ch)) return res.status(404).send('章节不存在');
   const work = d.works.find((w) => w.id === ch.workId);
+  if (!isPublicWork(work)) return res.status(404).send('作品不存在');
   const list = chaptersOf(ch.workId);
   const idx = list.findIndex((c) => c.id === ch.id);
   const prev = list[idx - 1] || null;
@@ -621,6 +751,9 @@ app.get('/chapter/:id', (req, res) => {
 app.post('/api/progress', auth.requireLogin, csrf.protect, (req, res) => {
   const { chapterId, variant, position } = req.body;
   const d = db.read();
+  const ch = d.chapters.find((c) => c.id === chapterId);
+  const work = ch ? d.works.find((w) => w.id === ch.workId) : null;
+  if (!isPublicChapter(ch) || !isPublicWork(work)) return res.status(404).json({ ok: false });
   let p = d.progress.find((x) => x.userId === req.user.id && x.chapterId === chapterId && x.variant === variant);
   if (p) { p.position = position; p.updatedAt = Date.now(); }
   else d.progress.push({ userId: req.user.id, chapterId, variant, position, updatedAt: Date.now() });
@@ -689,6 +822,10 @@ app.post('/register', csrf.protect, (req, res) => {
     passHash: auth.hashPassword(password),
     role: d.users.length === 0 ? 'admin' : 'user', // 第一个注册者=管理员
     member: false,
+    suspended: false,
+    suspendedAt: null,
+    suspendedBy: '',
+    suspendReason: '',
     emailVerified: false,
     emailVerifiedAt: null,
     inviteCode: '',
@@ -774,6 +911,10 @@ app.post('/login', csrf.protect, (req, res) => {
     _recordFail(ip, email);
     return res.render('login', { error: res.locals.t('err_email_password'), next: nextUrl, noindex: true });
   }
+  if (u.suspended) {
+    _recordFail(ip, email);
+    return res.render('login', { error: '账号已被封禁，请联系管理员。', next: nextUrl, noindex: true });
+  }
   _clearRate(ip, email);
   csrf.refresh(res);
   auth.setSession(res, u);
@@ -791,6 +932,10 @@ app.post('/api/auth/login', csrf.protect, (req, res) => {
   if (!u || !auth.verifyPassword(password, u.passHash)) {
     _recordFail(ip, email);
     return res.redirect(back('cred'));
+  }
+  if (u.suspended) {
+    _recordFail(ip, email);
+    return res.redirect(back('suspended'));
   }
   _clearRate(ip, email);
   csrf.refresh(res);
@@ -866,8 +1011,12 @@ app.get('/profile', auth.requireLogin, (req, res) => {
   const fullUser = d.users.find((u) => u.id === req.user.id);
   if (fullUser) ensureInviteCode(d, fullUser);
   const authorApplication = (d.authorApplications || []).find((a) => a.userId === req.user.id) || null;
+  const readerSummary = readerProfileSummary(d, req.user.id);
+  const authorSummary = fullUser && fullUser.authorProfile && fullUser.authorProfile.status === 'approved'
+    ? authorMetrics(d, fullUser.id)
+    : null;
   db.write(d);
-  res.render('profile', { msg: req.query.msg || null, error: req.query.error || null, fullUser, authorApplication, noindex: true });
+  res.render('profile', { msg: req.query.msg || null, error: req.query.error || null, fullUser, authorApplication, readerSummary, authorSummary, noindex: true });
 });
 
 app.post('/profile/name', auth.requireLogin, csrf.protect, (req, res) => {
@@ -884,7 +1033,8 @@ app.post('/profile/name', auth.requireLogin, csrf.protect, (req, res) => {
 app.post('/profile/details', auth.requireLogin, csrf.protect, (req, res) => {
   const name = (req.body.name || '').trim();
   if (!name) return res.redirect('/profile?error=err_required_fields');
-  const handle = String(req.body.handle || '').trim().replace(/^@+/, '').slice(0, 32);
+  const handle = normalizeHandleInput(req.body.handle);
+  if (!isValidHandle(handle)) return res.redirect('/profile?error=err_handle_invalid');
   const signature = String(req.body.signature || '').trim().slice(0, 80);
   const bio = String(req.body.bio || '').trim().slice(0, 240);
   const avatarTone = ['gold', 'rose', 'green', 'ink'].includes(req.body.avatarTone) ? req.body.avatarTone : 'gold';
@@ -896,6 +1046,7 @@ app.post('/profile/details', auth.requireLogin, csrf.protect, (req, res) => {
   const readingMode = ['text', 'audio', 'video', 'mixed'].includes(req.body.readingMode) ? req.body.readingMode : '';
   const readingGoal = String(req.body.readingGoal || '').trim().slice(0, 40);
   const d = db.read();
+  if (isHandleTaken(d, handle, req.user.id)) return res.redirect('/profile?error=err_handle_taken');
   const u = d.users.find((x) => x.id === req.user.id);
   if (u) {
     u.name = name;
@@ -1050,38 +1201,12 @@ app.post('/creator/apply', auth.requireLogin, csrf.protect, (req, res) => {
 
 // ---------- 书架 ----------
 app.get('/library', auth.requireVerified, (req, res) => {
-  const d = db.read();
-  const items = d.library.filter((l) => l.userId === req.user.id)
-    .map((l) => {
-      const work = d.works.find((w) => w.id === l.workId);
-      if (!work) return null;
-      const resume = getResumeChapter(work.id, req.user.id);
-      return { work, resume };
-    }).filter(Boolean);
-  res.render('library', { items, noindex: true });
+  res.render('library', { items: libraryItems(req.user.id), noindex: true });
 });
 
 // ---------- 阅读历史 ----------
 app.get('/history', auth.requireVerified, (req, res) => {
-  const d = db.read();
-  const userProgress = d.progress
-    .filter((p) => p.userId === req.user.id)
-    .sort((a, b) => b.updatedAt - a.updatedAt);
-  // 每章节只保留最新记录（可能有 text/audio 两条，取 updatedAt 最大的）
-  const seenChapter = new Set();
-  const unique = userProgress.filter((p) => {
-    if (seenChapter.has(p.chapterId)) return false;
-    seenChapter.add(p.chapterId);
-    return true;
-  });
-  const history = unique.slice(0, 40).map((p) => {
-    const ch = d.chapters.find((c) => c.id === p.chapterId);
-    if (!ch) return null;
-    const work = d.works.find((w) => w.id === ch.workId);
-    if (!work) return null;
-    return { work, ch, variant: p.variant, position: p.position, updatedAt: p.updatedAt };
-  }).filter(Boolean);
-  res.render('history', { history, noindex: true });
+  res.render('history', { history: readingHistory(req.user.id), noindex: true });
 });
 app.post('/library/:workId', auth.requireLogin, csrf.protect, (req, res) => {
   const d = db.read();
@@ -1097,6 +1222,54 @@ app.post('/library/:workId/remove', auth.requireLogin, csrf.protect, (req, res) 
   db.write(d);
   res.redirect(req.get('Referrer') || '/');
 });
+
+app.post('/work/:id/follow', auth.requireLogin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const work = d.works.find((w) => w.id === req.params.id);
+  if (!isPublicWork(work)) return res.status(404).send('作品不存在');
+  d.workFollows = d.workFollows || [];
+  if (!d.workFollows.some((f) => f.userId === req.user.id && f.workId === work.id)) {
+    d.workFollows.push({ userId: req.user.id, workId: work.id, createdAt: Date.now() });
+    logAudit(d, req, 'work.follow', 'work', work.id, work.title, '');
+    db.write(d);
+  }
+  res.redirect(req.get('Referrer') || '/work/' + work.slug);
+});
+function removeWorkFollow(req, res) {
+  const d = db.read();
+  const work = d.works.find((w) => w.id === req.params.id);
+  if (!work) return res.status(404).send('作品不存在');
+  d.workFollows = (d.workFollows || []).filter((f) => !(f.userId === req.user.id && f.workId === work.id));
+  logAudit(d, req, 'work.unfollow', 'work', work.id, work.title, '');
+  db.write(d);
+  res.redirect(req.get('Referrer') || '/work/' + work.slug);
+}
+app.post('/work/:id/follow/remove', auth.requireLogin, csrf.protect, removeWorkFollow);
+app.post('/work/:id/unfollow', auth.requireLogin, csrf.protect, removeWorkFollow);
+app.post('/authors/:id/follow', auth.requireLogin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const author = d.users.find((u) => u.id === req.params.id && u.authorProfile && u.authorProfile.status === 'approved');
+  if (!author) return res.status(404).send('作者不存在');
+  if (author.id === req.user.id) return res.redirect(req.get('Referrer') || '/profile');
+  d.authorFollows = d.authorFollows || [];
+  if (!d.authorFollows.some((f) => f.userId === req.user.id && f.authorId === author.id)) {
+    d.authorFollows.push({ userId: req.user.id, authorId: author.id, createdAt: Date.now() });
+    logAudit(d, req, 'author.follow', 'user', author.id, author.email, '');
+    db.write(d);
+  }
+  res.redirect(req.get('Referrer') || '/profile');
+});
+function removeAuthorFollow(req, res) {
+  const d = db.read();
+  const author = d.users.find((u) => u.id === req.params.id);
+  if (!author) return res.status(404).send('作者不存在');
+  d.authorFollows = (d.authorFollows || []).filter((f) => !(f.userId === req.user.id && f.authorId === author.id));
+  logAudit(d, req, 'author.unfollow', 'user', author.id, author.email, '');
+  db.write(d);
+  res.redirect(req.get('Referrer') || '/profile');
+}
+app.post('/authors/:id/follow/remove', auth.requireLogin, csrf.protect, removeAuthorFollow);
+app.post('/authors/:id/unfollow', auth.requireLogin, csrf.protect, removeAuthorFollow);
 
 // ---------- 评分 / 评价 ----------
 app.post('/work/:id/review', auth.requireLogin, csrf.protect, (req, res) => {
@@ -1124,7 +1297,23 @@ app.get('/author', auth.requireApprovedAuthor, (req, res) => {
   const authorWorks = req.user.role === 'admin'
     ? d.works
     : d.works.filter((w) => w.authorId === req.user.id);
-  res.render('author/dashboard', { works: authorWorks, chaptersOf, noindex: true });
+  const workStatsById = {};
+  authorWorks.forEach((w) => { workStatsById[w.id] = workStats(d, w); });
+  const publicAuthorWorkIds = new Set(authorWorks.filter(isPublicWork).map((w) => w.id));
+  const publicAuthorChapterIds = new Set((d.chapters || [])
+    .filter((c) => publicAuthorWorkIds.has(c.workId) && !c.hidden)
+    .map((c) => c.id));
+  const authorSummary = req.user.role === 'admin'
+    ? {
+      authorFollowerCount: req.user.authorStatus === 'approved' ? authorFollowerCount(d, req.user.id) : 0,
+      totalWorkFollowers: authorWorks.filter(isPublicWork).reduce((sum, w) => sum + workStatsById[w.id].followers, 0),
+      totalLibraryAdds: authorWorks.filter(isPublicWork).reduce((sum, w) => sum + workStatsById[w.id].libraryAdds, 0),
+      totalReviews: authorWorks.filter(isPublicWork).reduce((sum, w) => sum + workStatsById[w.id].reviews, 0),
+      reachedReaderCount: new Set((d.progress || []).filter((p) => publicAuthorChapterIds.has(p.chapterId)).map((p) => p.userId)).size,
+      pendingRevisions: (d.contentRevisions || []).filter((r) => r.status === 'pending').length,
+    }
+    : authorMetrics(d, req.user.id);
+  res.render('author/dashboard', { works: authorWorks, chaptersOf: allChaptersOf, workStatsById, authorSummary, noindex: true });
 });
 
 app.post('/author/work/:id/submit', auth.requireApprovedAuthor, csrf.protect, (req, res) => {
@@ -1295,7 +1484,7 @@ app.post('/author/work/:id/chapter',
     const chapter = {
       id: db.id(),
       workId: work.id,
-      index: parseInt(req.body.index, 10) || chaptersOf(work.id).length,
+      index: parseInt(req.body.index, 10) || allChaptersOf(work.id).length,
       title,
       access: 'FREE',
       variants: { text, texts, audioUrl, videoUrl, imageUrls },
@@ -1501,7 +1690,75 @@ app.post('/author/chapter/:id/revision',
 
 // ---------- 后台 ----------
 app.get('/admin', auth.requireAdmin, (req, res) => {
-  res.render('admin/dashboard', { works: works(), chaptersOf });
+  res.render('admin/dashboard', { works: works(), chaptersOf: allChaptersOf });
+});
+app.get('/admin/users', auth.requireAdmin, (req, res) => {
+  const d = db.read();
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const users = (d.users || [])
+    .filter((u) => {
+      if (!q) return true;
+      return [u.email, u.name, u.id, u.inviteCode]
+        .some((v) => String(v || '').toLowerCase().includes(q));
+    })
+    .map((u) => userAdminSummary(d, u))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  res.render('admin/users', {
+    users,
+    q: req.query.q || '',
+    activeAdmins: activeAdminCount(d),
+    msg: req.query.msg || null,
+    error: req.query.error || null,
+    noindex: true,
+  });
+});
+app.post('/admin/users/:id/role', auth.requireAdmin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const u = d.users.find((x) => x.id === req.params.id);
+  const next = '/admin/users' + (req.body.q ? '?q=' + encodeURIComponent(req.body.q) : '');
+  const role = ['admin', 'user'].includes(req.body.role) ? req.body.role : '';
+  if (!u || !role) return res.redirect('/admin/users?error=user_not_found');
+  if (u.role === 'admin' && role !== 'admin' && activeAdminCount(d) <= 1 && !u.suspended) {
+    return res.redirect(next + (next.includes('?') ? '&' : '?') + 'error=last_admin_role');
+  }
+  const oldRole = u.role || 'user';
+  u.role = role;
+  u.updatedAt = Date.now();
+  logAudit(d, req, 'user.role.update', 'user', u.id, u.email, `${oldRole} -> ${role}`);
+  db.write(d);
+  res.redirect(next + (next.includes('?') ? '&' : '?') + 'msg=role_updated');
+});
+app.post('/admin/users/:id/suspend', auth.requireAdmin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const u = d.users.find((x) => x.id === req.params.id);
+  const next = '/admin/users' + (req.body.q ? '?q=' + encodeURIComponent(req.body.q) : '');
+  if (!u) return res.redirect('/admin/users?error=user_not_found');
+  if (u.role === 'admin' && !u.suspended && activeAdminCount(d) <= 1) {
+    return res.redirect(next + (next.includes('?') ? '&' : '?') + 'error=last_admin_suspend');
+  }
+  const reason = String(req.body.reason || '').trim().slice(0, 160);
+  u.suspended = true;
+  u.suspendedAt = Date.now();
+  u.suspendedBy = req.user.id;
+  u.suspendReason = reason;
+  u.updatedAt = Date.now();
+  logAudit(d, req, 'user.suspend', 'user', u.id, u.email, reason);
+  db.write(d);
+  res.redirect(next + (next.includes('?') ? '&' : '?') + 'msg=user_suspended');
+});
+app.post('/admin/users/:id/unsuspend', auth.requireAdmin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const u = d.users.find((x) => x.id === req.params.id);
+  const next = '/admin/users' + (req.body.q ? '?q=' + encodeURIComponent(req.body.q) : '');
+  if (!u) return res.redirect('/admin/users?error=user_not_found');
+  u.suspended = false;
+  u.suspendedAt = null;
+  u.suspendedBy = '';
+  u.suspendReason = '';
+  u.updatedAt = Date.now();
+  logAudit(d, req, 'user.unsuspend', 'user', u.id, u.email, '');
+  db.write(d);
+  res.redirect(next + (next.includes('?') ? '&' : '?') + 'msg=user_unsuspended');
 });
 app.get('/admin/audit', auth.requireAdmin, (req, res) => {
   const logs = (db.read().auditLogs || []).slice(0, 200);
@@ -1705,6 +1962,59 @@ app.post('/admin/content-review/:id/reject', auth.requireAdmin, csrf.protect, (r
   }
   res.redirect('/admin/content-review');
 });
+app.post('/admin/work/:id/unlist', auth.requireAdmin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const work = d.works.find((w) => w.id === req.params.id);
+  if (work) {
+    if (['serializing', 'completed'].includes(work.status)) work.previousStatus = work.status;
+    work.status = 'unlisted';
+    work.unlistedAt = Date.now();
+    work.unlistedBy = req.user.id;
+    work.updatedAt = Date.now();
+    logAudit(d, req, 'work.unlist', 'work', work.id, work.title, req.body.reason || '');
+    db.write(d);
+  }
+  res.redirect('/admin');
+});
+app.post('/admin/work/:id/restore', auth.requireAdmin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const work = d.works.find((w) => w.id === req.params.id);
+  if (work && work.status === 'unlisted') {
+    work.status = ['serializing', 'completed'].includes(work.previousStatus) ? work.previousStatus : 'serializing';
+    work.restoredAt = Date.now();
+    work.restoredBy = req.user.id;
+    work.updatedAt = Date.now();
+    logAudit(d, req, 'work.restore', 'work', work.id, work.title, `status=${work.status}`);
+    db.write(d);
+  }
+  res.redirect('/admin');
+});
+app.post('/admin/chapter/:id/hide', auth.requireAdmin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const ch = d.chapters.find((c) => c.id === req.params.id);
+  if (ch) {
+    ch.hidden = true;
+    ch.hiddenAt = Date.now();
+    ch.hiddenBy = req.user.id;
+    ch.updatedAt = Date.now();
+    logAudit(d, req, 'chapter.hide', 'chapter', ch.id, ch.title, req.body.reason || '');
+    db.write(d);
+  }
+  res.redirect('/admin');
+});
+app.post('/admin/chapter/:id/restore', auth.requireAdmin, csrf.protect, (req, res) => {
+  const d = db.read();
+  const ch = d.chapters.find((c) => c.id === req.params.id);
+  if (ch && ch.hidden) {
+    ch.hidden = false;
+    ch.restoredAt = Date.now();
+    ch.restoredBy = req.user.id;
+    ch.updatedAt = Date.now();
+    logAudit(d, req, 'chapter.restore', 'chapter', ch.id, ch.title, '');
+    db.write(d);
+  }
+  res.redirect('/admin');
+});
 app.post('/admin/authors/:id/approve', auth.requireAdmin, csrf.protect, (req, res) => {
   const d = db.read();
   const appItem = (d.authorApplications || []).find((a) => a.id === req.params.id);
@@ -1802,7 +2112,7 @@ app.post('/admin/work/:id/chapter', auth.requireAdmin,
     const imageUrlsDirect = [].concat(req.body.imageUrls || []).filter(Boolean);
     const chapter = {
       id: db.id(), workId: work.id,
-      index: parseInt(index, 10) || chaptersOf(work.id).length,
+      index: parseInt(index, 10) || allChaptersOf(work.id).length,
       title: title || '未命名章节',
       access: ['FREE', 'LOGIN', 'PAID'].includes(access) ? access : 'FREE',
       variants: {
