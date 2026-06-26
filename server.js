@@ -410,7 +410,7 @@ function addAssetUrl(d, type, url, title, linkedType, linkedId) {
   return asset;
 }
 const AUTHOR_TYPES = ['novel', 'video', 'both'];
-const AUTHOR_GENRES = ['fantasy', 'romance', 'history', 'sci-fi', 'mystery', 'horror', 'slice-of-life', 'business', 'education', 'other'];
+const AUTHOR_GENRES = ['fantasy', 'romance', 'history', 'history-time-travel', 'sci-fi', 'mystery', 'horror', 'slice-of-life', 'business', 'education', 'other'];
 const AGE_RANGES = ['under18', '18-24', '25-34', '35-44', '45plus', 'prefer-not'];
 
 function normalizeAuthorType(value) {
