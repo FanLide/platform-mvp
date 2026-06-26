@@ -81,27 +81,26 @@
       </form>
     </details>
 
-    <div class="panel profile-mini-card">
-      <h2><%= t('creator_apply') %></h2>
-      <% if (authorApplication) { %>
-        <div class="row" style="gap:8px;margin-bottom:8px">
-          <span class="tag"><%= authorApplication.status %></span>
-        </div>
-        <p class="muted"><%= t('apply_type_label') %><%= getLabel('authorType', authorApplication.authorType) || t('placeholder_not_filled') %></p>
-        <p class="muted">题材：<%= (authorApplication.genres || []).map(function(g){ return getLabel('genre', g); }).filter(Boolean).join('、') || t('placeholder_not_filled') %></p>
-        <% if (authorApplication.status === 'approved') { %>
-          <a class="btn primary sm" href="/author" style="display:block;text-align:center;margin-bottom:8px"><%= t('btn_enter_author_studio') %></a>
-        <% } %>
-        <a class="btn ghost sm" href="/creator/apply" style="display:block;text-align:center"><%= t('btn_update_application') %></a>
-      <% } else { %>
-        <% if (fullUser && fullUser.authorProfile && fullUser.authorProfile.status === 'draft') { %>
-          <p class="muted"><%= t('profile_author_intent_draft') %></p>
+    <% if (currentUser.role !== 'admin' && currentUser.authorStatus !== 'approved') { %>
+      <div class="panel profile-mini-card">
+        <h2><%= t('creator_apply') %></h2>
+        <% if (authorApplication) { %>
+          <div class="row" style="gap:8px;margin-bottom:8px">
+            <span class="tag"><%= authorApplication.status %></span>
+          </div>
+          <p class="muted"><%= t('apply_type_label') %><%= getLabel('authorType', authorApplication.authorType) || t('placeholder_not_filled') %></p>
+          <p class="muted">题材：<%= (authorApplication.genres || []).map(function(g){ return getLabel('genre', g); }).filter(Boolean).join('、') || t('placeholder_not_filled') %></p>
+          <a class="btn ghost sm" href="/creator/apply" style="display:block;text-align:center"><%= t('btn_update_application') %></a>
         <% } else { %>
-          <p class="muted"><%= t('profile_author_intent_cta') %></p>
+          <% if (fullUser && fullUser.authorProfile && fullUser.authorProfile.status === 'draft') { %>
+            <p class="muted"><%= t('profile_author_intent_draft') %></p>
+          <% } else { %>
+            <p class="muted"><%= t('profile_author_intent_cta') %></p>
+          <% } %>
+          <a class="btn primary sm" href="/creator/apply" style="display:block;text-align:center"><%= t('creator_apply') %></a>
         <% } %>
-        <a class="btn primary sm" href="/creator/apply" style="display:block;text-align:center"><%= t('creator_apply') %></a>
-      <% } %>
-    </div>
+      </div>
+    <% } %>
 
   </div>
 

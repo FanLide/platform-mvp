@@ -36,7 +36,9 @@ var _heroCurrent = heroSlideTexts && heroSlideTexts[heroImageIndex] ? heroSlideT
       <div class="row hero-actions">
         <a class="btn primary hero-cta" href="/audiobooks"><%= t('section_audiobooks') %></a>
         <a class="btn" href="/shorts"><%= t('section_shorts') %></a>
-        <% if (currentUser) { %><a class="btn ghost" href="/creator/apply"><%= t('creator_apply') %></a><% } %>
+        <% if (currentUser && currentUser.role !== 'admin' && currentUser.authorStatus !== 'approved') { %>
+          <a class="btn ghost" href="/creator/apply"><%= t('creator_apply') %></a>
+        <% } %>
       </div>
     <% } %>
   </div>
