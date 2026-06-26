@@ -5,6 +5,8 @@
   const displayName = currentUser.name || currentUser.email.split('@')[0];
   const avatarTone = profile.avatarTone || 'gold';
   const bannerTone = profile.bannerTone || 'library';
+  const avatarUrl = profile.avatarUrl || '';
+  const bannerUrl = profile.bannerUrl || '';
   const signature = profile.signature || '把下一章留给今晚。';
   const genreLabels = {
     fantasy: '奇幻',
@@ -23,12 +25,12 @@
   const bannerLabels = { library: '藏书馆', night: '夜读', sakura: '樱花', paper: '手稿' };
 %>
 
-<section class="profile-cover-card">
-  <div class="profile-cover <%= bannerTone %>">
+<section class="profile-cover-card" id="profile-cover-preview">
+  <div class="profile-cover <%= bannerTone %>" id="profile-banner-preview"<% if (bannerUrl) { %> style="background-image:url('<%= bannerUrl %>');background-size:cover;background-position:center"<% } %>>
     <div class="profile-cover-grain"></div>
   </div>
   <div class="profile-hero">
-    <div class="profile-avatar <%= avatarTone %>"><%= displayName.slice(0, 1).toUpperCase() %></div>
+    <div class="profile-avatar <%= avatarTone %>" id="profile-avatar-preview"<% if (avatarUrl) { %> style="background-image:url('<%= avatarUrl %>');background-size:cover;background-position:center"<% } %>><% if (!avatarUrl) { %><%= displayName.slice(0, 1).toUpperCase() %><% } %></div>
     <div class="profile-hero-copy">
       <p class="profile-kicker">Reader Profile</p>
       <h1><%= displayName %></h1>
@@ -230,27 +232,77 @@
         <button class="btn primary" form="profile-details-form" type="submit"><%= t('btn_save') %></button>
       </div>
 
-      <form id="profile-details-form" method="post" action="/profile/details">
+      <form id="profile-details-form" method="post" action="/profile/details" enctype="multipart/form-data">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
-        <div class="banner-picker">
-          <span>顶部 Banner</span>
-          <% Object.keys(bannerLabels).forEach(function(tone) { %>
-            <label class="banner-choice <%= tone %>">
-              <input type="radio" name="bannerTone" value="<%= tone %>" <%= bannerTone === tone ? 'checked' : '' %>>
-              <span><%= bannerLabels[tone] %></span>
-            </label>
-          <% }) %>
+        <!-- Banner 上传区 -->
+        <div class="img-upload-section" style="margin-bottom:18px">
+          <span class="img-upload-label">顶部 Banner</span>
+          <div class="img-upload-row">
+            <div class="img-upload-zone banner-upload-zone" id="banner-upload-zone" data-target="bannerPreview">
+              <% if (bannerUrl) { %>
+                <img src="<%= bannerUrl %>" alt="Banner" class="img-upload-preview" id="bannerPreview">
+              <% } else { %>
+                <img src="" alt="" class="img-upload-preview" id="bannerPreview" hidden>
+              <% } %>
+              <div class="img-upload-placeholder" id="bannerPlaceholder"<% if (bannerUrl) { %> hidden<% } %>>
+                <span class="img-upload-icon">🖼</span>
+                <span>点击上传 Banner 图片</span>
+                <span class="img-upload-hint">建议 1200×300，JPG / PNG / WebP</span>
+              </div>
+              <input type="file" name="banner" accept="image/*" class="img-upload-input" id="bannerInput" aria-label="上传 Banner 图片">
+            </div>
+            <% if (bannerUrl) { %>
+              <button type="button" class="btn sm ghost img-clear-btn" data-clear-img="banner" title="删除已上传图片">✕ 删除图片</button>
+            <% } %>
+          </div>
+          <div class="banner-tone-fallback">
+            <span class="img-upload-hint">或选择预设主题：</span>
+            <div class="banner-picker-inline">
+              <% Object.keys(bannerLabels).forEach(function(tone) { %>
+                <label class="banner-choice <%= tone %>">
+                  <input type="radio" name="bannerTone" value="<%= tone %>" <%= bannerTone === tone ? 'checked' : '' %>>
+                  <span><%= bannerLabels[tone] %></span>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+          <input type="hidden" name="clearBanner" id="clearBannerInput" value="">
         </div>
 
-        <div class="avatar-picker">
-          <span>头像色调</span>
-          <% ['gold', 'rose', 'green', 'ink'].forEach(function(tone) { %>
-            <label class="tone-choice <%= tone %>">
-              <input type="radio" name="avatarTone" value="<%= tone %>" <%= avatarTone === tone ? 'checked' : '' %>>
-              <span></span>
-            </label>
-          <% }) %>
+        <!-- 头像上传区 -->
+        <div class="img-upload-section" style="margin-bottom:18px">
+          <span class="img-upload-label">头像</span>
+          <div class="img-upload-row">
+            <div class="img-upload-zone avatar-upload-zone" id="avatar-upload-zone" data-target="avatarPreview">
+              <% if (avatarUrl) { %>
+                <img src="<%= avatarUrl %>" alt="Avatar" class="img-upload-preview" id="avatarPreview">
+              <% } else { %>
+                <img src="" alt="" class="img-upload-preview" id="avatarPreview" hidden>
+              <% } %>
+              <div class="img-upload-placeholder" id="avatarPlaceholder"<% if (avatarUrl) { %> hidden<% } %>>
+                <span class="img-upload-icon">👤</span>
+                <span>点击上传头像</span>
+                <span class="img-upload-hint">建议 200×200，JPG / PNG / WebP</span>
+              </div>
+              <input type="file" name="avatar" accept="image/*" class="img-upload-input" id="avatarInput" aria-label="上传头像图片">
+            </div>
+            <% if (avatarUrl) { %>
+              <button type="button" class="btn sm ghost img-clear-btn" data-clear-img="avatar" title="删除已上传头像">✕ 删除图片</button>
+            <% } %>
+          </div>
+          <div class="avatar-tone-fallback">
+            <span class="img-upload-hint">或选择色调（无上传图片时生效）：</span>
+            <div class="avatar-picker">
+              <% ['gold', 'rose', 'green', 'ink'].forEach(function(tone) { %>
+                <label class="tone-choice <%= tone %>">
+                  <input type="radio" name="avatarTone" value="<%= tone %>" <%= avatarTone === tone ? 'checked' : '' %>>
+                  <span></span>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+          <input type="hidden" name="clearAvatar" id="clearAvatarInput" value="">
         </div>
 
         <div class="form-grid">
@@ -378,6 +430,124 @@
         if (checked.length > MAX) {
           b.checked = false;
         }
+      });
+    });
+  })();
+
+  /* ── Image Upload Preview ─────────────────────────────────────── */
+  (function () {
+    function setupImageUpload(inputId, previewId, placeholderId, coverPreviewId, isBanner) {
+      var inp = document.getElementById(inputId);
+      var preview = document.getElementById(previewId);
+      var placeholder = document.getElementById(placeholderId);
+      var coverEl = document.getElementById(coverPreviewId);
+      if (!inp || !preview || !placeholder) return;
+
+      inp.addEventListener('change', function () {
+        var file = inp.files && inp.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          var url = e.target.result;
+          preview.src = url;
+          preview.hidden = false;
+          placeholder.hidden = true;
+          // Live-preview on the cover card
+          if (coverEl) {
+            if (isBanner) {
+              coverEl.style.backgroundImage = 'url("' + url + '")';
+              coverEl.style.backgroundSize = 'cover';
+              coverEl.style.backgroundPosition = 'center';
+            } else {
+              coverEl.style.backgroundImage = 'url("' + url + '")';
+              coverEl.style.backgroundSize = 'cover';
+              coverEl.style.backgroundPosition = 'center';
+              coverEl.textContent = '';
+            }
+          }
+          // Clear the "delete" flag if user re-uploads
+          var clearInput = document.getElementById(isBanner ? 'clearBannerInput' : 'clearAvatarInput');
+          if (clearInput) clearInput.value = '';
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // Click on zone triggers file input
+      var zone = inp.closest('.img-upload-zone');
+      if (zone) {
+        zone.addEventListener('click', function (e) {
+          if (e.target !== inp) inp.click();
+        });
+        zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('drag-over'); });
+        zone.addEventListener('dragleave', function () { zone.classList.remove('drag-over'); });
+        zone.addEventListener('drop', function (e) {
+          e.preventDefault();
+          zone.classList.remove('drag-over');
+          var files = e.dataTransfer.files;
+          if (files && files[0] && files[0].type.startsWith('image/')) {
+            var dt = new DataTransfer();
+            dt.items.add(files[0]);
+            inp.files = dt.files;
+            inp.dispatchEvent(new Event('change'));
+          }
+        });
+      }
+    }
+
+    setupImageUpload('bannerInput', 'bannerPreview', 'bannerPlaceholder', 'profile-banner-preview', true);
+    setupImageUpload('avatarInput', 'avatarPreview', 'avatarPlaceholder', 'profile-avatar-preview', false);
+
+    // Clear buttons
+    document.querySelectorAll('[data-clear-img]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = btn.getAttribute('data-clear-img');
+        var isBanner = target === 'banner';
+        var previewEl = document.getElementById(isBanner ? 'bannerPreview' : 'avatarPreview');
+        var phEl = document.getElementById(isBanner ? 'bannerPlaceholder' : 'avatarPlaceholder');
+        var inpEl = document.getElementById(isBanner ? 'bannerInput' : 'avatarInput');
+        var clearInp = document.getElementById(isBanner ? 'clearBannerInput' : 'clearAvatarInput');
+        var coverEl = document.getElementById(isBanner ? 'profile-banner-preview' : 'profile-avatar-preview');
+        if (previewEl) { previewEl.src = ''; previewEl.hidden = true; }
+        if (phEl) phEl.hidden = false;
+        if (inpEl) inpEl.value = '';
+        if (clearInp) clearInp.value = '1';
+        if (coverEl) {
+          coverEl.style.backgroundImage = '';
+          if (!isBanner) {
+            // Restore initial letter
+            var letter = '<%= displayName.slice(0, 1).toUpperCase() %>';
+            coverEl.textContent = letter;
+          }
+        }
+        btn.remove();
+      });
+    });
+
+    // Banner tone change updates live preview
+    document.querySelectorAll('input[name="bannerTone"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        var bannerEl = document.getElementById('profile-banner-preview');
+        if (!bannerEl) return;
+        // Only update if no custom image
+        var previewImg = document.getElementById('bannerPreview');
+        if (previewImg && !previewImg.hidden) return;
+        var toneClasses = ['library','night','sakura','paper'];
+        toneClasses.forEach(function (c) { bannerEl.classList.remove(c); });
+        bannerEl.classList.add(radio.value);
+        bannerEl.style.backgroundImage = '';
+      });
+    });
+
+    // Avatar tone change updates live preview
+    document.querySelectorAll('input[name="avatarTone"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        var avatarEl = document.getElementById('profile-avatar-preview');
+        if (!avatarEl) return;
+        var previewImg = document.getElementById('avatarPreview');
+        if (previewImg && !previewImg.hidden) return;
+        var toneClasses = ['gold','rose','green','ink'];
+        toneClasses.forEach(function (c) { avatarEl.classList.remove(c); });
+        avatarEl.classList.add(radio.value);
       });
     });
   })();

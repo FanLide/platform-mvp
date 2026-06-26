@@ -67,6 +67,8 @@ const storage = multer.diskStorage({
 });
 const ALLOWED_TYPES = {
   cover: /^image\//,
+  avatar: /^image\//,
+  banner: /^image\//,
   audio: /^audio\//,
   video: /^video\//,
   asset: /^(image|audio|video)\//,
@@ -1066,7 +1068,7 @@ app.post('/profile/name', auth.requireLogin, csrf.protect, (req, res) => {
   res.redirect('/profile?msg=profile_name_updated');
 });
 
-app.post('/profile/details', auth.requireLogin, csrf.protect, (req, res) => {
+app.post('/profile/details', auth.requireLogin, upload.fields([{ name: 'avatar', maxCount: 1 }, { name: 'banner', maxCount: 1 }]), csrf.protect, persistUploadedMedia, (req, res) => {
   const name = (req.body.name || '').trim();
   if (!name) return res.redirect('/profile?error=err_required_fields');
   const handle = normalizeHandleInput(req.body.handle);
@@ -1086,13 +1088,37 @@ app.post('/profile/details', auth.requireLogin, csrf.protect, (req, res) => {
   const u = d.users.find((x) => x.id === req.user.id);
   if (u) {
     u.name = name;
+    const prevProfile = u.profile || {};
+
+    // Resolve avatar URL: new upload > keep existing > clear flag
+    let avatarUrl = prevProfile.avatarUrl || '';
+    const avatarFiles = req.files && req.files['avatar'];
+    if (avatarFiles && avatarFiles[0]) {
+      const af = avatarFiles[0];
+      avatarUrl = af.url || `/uploads/${af.filename}`;
+    } else if (req.body.clearAvatar === '1') {
+      avatarUrl = '';
+    }
+
+    // Resolve banner URL: new upload > keep existing > clear flag
+    let bannerUrl = prevProfile.bannerUrl || '';
+    const bannerFiles = req.files && req.files['banner'];
+    if (bannerFiles && bannerFiles[0]) {
+      const bf = bannerFiles[0];
+      bannerUrl = bf.url || `/uploads/${bf.filename}`;
+    } else if (req.body.clearBanner === '1') {
+      bannerUrl = '';
+    }
+
     u.profile = {
-      ...(u.profile || {}),
+      ...prevProfile,
       handle,
       signature,
       bio,
       avatarTone,
       bannerTone,
+      avatarUrl,
+      bannerUrl,
       favoriteGenres: favoriteGenres.filter((g) => allowedGenres.includes(g)).slice(0, 4),
       readingMode,
       readingGoal,

@@ -627,6 +627,105 @@ img, video, audio { max-width: 100%; }
   outline: 2px solid var(--gold);
   outline-offset: 3px;
 }
+
+/* ─── Image Upload Zones ─────────────────────────────────────────── */
+.img-upload-section { display: flex; flex-direction: column; gap: 8px; }
+.img-upload-label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.img-upload-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.img-upload-zone {
+  position: relative;
+  border: 2px dashed rgba(200,146,42,0.38);
+  border-radius: 10px;
+  background: rgba(36,30,24,0.42);
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.img-upload-zone:hover,
+.img-upload-zone:focus-within {
+  border-color: rgba(200,146,42,0.75);
+  background: rgba(200,146,42,0.07);
+}
+.img-upload-zone.drag-over {
+  border-color: var(--gold);
+  background: rgba(200,146,42,0.14);
+}
+.banner-upload-zone {
+  width: 100%;
+  min-height: 90px;
+}
+.avatar-upload-zone {
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
+}
+.img-upload-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+.img-upload-icon {
+  font-size: 22px;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+.img-upload-hint {
+  font-size: 11px;
+  color: rgba(200,180,140,0.5);
+}
+.img-upload-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: inherit;
+}
+.img-upload-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.img-clear-btn {
+  flex: none;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.banner-tone-fallback,
+.avatar-tone-fallback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.banner-picker-inline {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
