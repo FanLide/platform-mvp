@@ -1722,7 +1722,20 @@ app.post('/author/chapter/:id/revision',
 
 // ---------- 后台 ----------
 app.get('/admin', auth.requireAdmin, (req, res) => {
-  res.render('admin/dashboard', { works: works(), chaptersOf: allChaptersOf });
+  const d = db.read();
+  const allWorks = d.works || [];
+  const allUsers = d.users || [];
+  const pendingApps = (d.authorApplications || []).filter((a) => a.status === 'pending');
+  const pendingWorks = allWorks.filter((w) => w.status === 'pending_review');
+
+  res.render('admin/dashboard', {
+    works: allWorks,
+    chaptersOf: allChaptersOf,
+    userCount: allUsers.length,
+    pendingWorks,
+    pendingApps,
+    totalWorks: allWorks.length
+  });
 });
 app.get('/admin/users', auth.requireAdmin, (req, res) => {
   const d = db.read();

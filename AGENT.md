@@ -57,6 +57,47 @@ views/
   author/          # 创作者工作台（需 approved author）
 ```
 
+## 国际化规范（i18n）
+
+所有用户侧 UI 文本**必须**国际化，不能在 EJS 模板里硬编码中文或日文字符串。
+
+### 必须使用的函数
+
+| 场景 | 用法 | 示例 |
+|---|---|---|
+| 普通文本 | `t('key')` | `<%= t('btn_save') %>` |
+| 带变量 | `t('key', { n: 5 })` | `<%= t('chapters_count', { n: chapters.length }) %>` |
+| 含 HTML（用 `<%-`） | `<%- t('key', { n: n }) %>` | `<%- t('apply_edits_remaining', { n: editsLeft }) %>` |
+| 枚举标签（genre / authorType / age 等） | `getLabel('category', value)` | `<%= getLabel('genre', g) %>` |
+| 标签 Map 对象 | `L.category.key` | `<%= L.authorType.novel %>` |
+| 多语言长文内容（小说正文等） | `pickLocalizedText(texts, lang)` | - |
+
+### 新增 key 流程
+
+1. 在 `lib/i18n.js` 的 `dict.zh`、`dict.ja`、`dict.en` 三个对象里**同时添加**。
+2. 中文（`zh`）是主语言，**先写中文，再写日语和英语**。
+3. 带变量的 key 用 `{varName}` 占位，例如：`'已读 {pct}%'`。
+
+### 日语翻译要求
+
+- 不能逐字对译中文，要符合**日语 UX 惯用表达**。
+- 按钮用连体形或名词形：「保存する」→ 「保存」；「削除する」→「削除」。
+- 说明文用丁寧語（ます・です体）。
+- 错误提示句末用「ください」而非「してください」缩略形。
+- 例：`btn_save` → `保存`（不是「保存する」），`err_password_short` → `新しいパスワードは8文字以上にしてください`。
+
+### 豁免（不需要国际化的内容）
+
+- 品牌名：**物語ライブラリ**、**有声**（作为 badge 文字）
+- 技术名词：Markdown、Stripe、KOMOJU、Cloudflare R2
+- 平台名称：Fly.io、Supabase 等
+- 管理后台（`views/admin/`）：保持中文，不做多语言
+
+### 禁止
+
+- 在 `.ejs` 文件里直接写 `保存` / `确认` / `登録` 等中日文字符串（应改用 `t('key')`）。
+- 只在 `dict.zh` 加 key 而漏掉 `dict.ja` 或 `dict.en`。
+
 ## 开发注意
 
 - 所有改变状态的表单都有 CSRF hidden field，不要删
