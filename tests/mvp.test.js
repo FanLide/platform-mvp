@@ -256,6 +256,7 @@ describe('找回密码', () => {
     const password = 'verify-pass-123';
 
     let r0 = await request(app).get('/register');
+    assert.equal(r0.status, 200);
     let csrf0 = cookieVal(r0, 'csrf');
     const registered = await request(app).post('/register').set('Cookie', `csrf=${csrf0}`).type('form')
       .send({ email, name: 'Verify User', password, next: '/', _csrf: csrf0 });
@@ -738,6 +739,7 @@ describe('用户端专区与创作者入口', () => {
 
   it('注册时可保存作者意向、题材和年龄段', async () => {
     const r0 = await request(app).get('/register');
+    assert.equal(r0.status, 200);
     const csrf = cookieVal(r0, 'csrf');
     const email = `author-intent-${Date.now()}@test.com`;
     const res = await request(app).post('/register').set('Cookie', `csrf=${csrf}`).type('form')

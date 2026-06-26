@@ -1,13 +1,7 @@
-<%- include('partials/header', { pageTitle: '申请成为作者', noindex: true }) %>
+<%- include('partials/header', { pageTitle: t(existing ? 'apply_edit_title' : 'creator_apply'), noindex: true }) %>
 
 <%
-const statusLabel = {
-  pending:  { text: '审核中',   cls: 'warn'   },
-  approved: { text: '已通过',   cls: 'ok'     },
-  rejected: { text: '未通过',   cls: 'danger' },
-  draft:    { text: '草稿',     cls: 'muted'  }
-};
-const st = existing ? (statusLabel[existing.status] || { text: existing.status, cls: 'muted' }) : null;
+const st = existing ? { text: getLabel('applyStatus', existing.status) || existing.status, cls: existing.status === 'approved' ? 'ok' : (existing.status === 'rejected' ? 'danger' : (existing.status === 'pending' ? 'warn' : 'muted')) } : null;
 const isApproved = existing && existing.status === 'approved';
 const locked = editStatus && editStatus.locked;
 const editsLeft = editStatus ? Math.max(0, editMax - editStatus.editsInWindow) : editMax;
@@ -19,29 +13,29 @@ const editsLeft = editStatus ? Math.max(0, editMax - editStatus.editsInWindow) :
   <div class="profile-sidebar">
 
     <div class="panel">
-      <h2 style="font-size:13px;margin-top:0;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em">申请状态</h2>
+      <h2 style="font-size:13px;margin-top:0;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em"><%= t('apply_status_section') %></h2>
       <% if (!existing) { %>
         <div class="row" style="gap:8px;align-items:center">
           <span style="width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none"></span>
-          <span style="font-size:14px;color:var(--muted)">尚未提交</span>
+          <span style="font-size:14px;color:var(--muted)"><%= getLabel('applyStatus', 'none') %></span>
         </div>
-        <p class="muted" style="font-size:12px;margin:10px 0 0">填写右侧表单后提交申请</p>
+        <p class="muted" style="font-size:12px;margin:10px 0 0"><%= t('apply_status_none_hint') %></p>
       <% } else { %>
         <div class="row" style="gap:8px;align-items:center;margin-bottom:10px">
           <span style="width:8px;height:8px;border-radius:50%;background:var(--<%= st.cls %>);flex:none"></span>
           <span style="font-size:15px;font-weight:600;color:var(--<%= st.cls %>)"><%= st.text %></span>
         </div>
-        <p class="muted" style="font-size:12px;margin:0 0 4px">类型：<%= ({ novel:'小说作者', video:'视频作者', both:'小说+视频' })[existing.authorType] || '—' %></p>
-        <p class="muted" style="font-size:12px;margin:0 0 4px">作者名：<%= existing.displayName %></p>
-        <p class="muted" style="font-size:12px;margin:0">提交于：<%= new Date(existing.createdAt).toLocaleDateString('zh-CN') %></p>
+        <p class="muted" style="font-size:12px;margin:0 0 4px"><%= t('apply_type_label') %><%= getLabel('authorType', existing.authorType) || '—' %></p>
+        <p class="muted" style="font-size:12px;margin:0 0 4px"><%= t('apply_name_label') %><%= existing.displayName %></p>
+        <p class="muted" style="font-size:12px;margin:0"><%= t('apply_submitted_at') %><%= new Date(existing.createdAt).toLocaleDateString(lang === 'ja' ? 'ja-JP' : (lang === 'en' ? 'en-US' : 'zh-CN')) %></p>
         <% if (existing.status === 'approved') { %>
           <div style="margin-top:14px">
-            <a class="btn primary sm" href="/author" style="display:block;text-align:center">进入作者工作台</a>
+            <a class="btn primary sm" href="/author" style="display:block;text-align:center"><%= t('btn_enter_author_studio') %></a>
           </div>
         <% } %>
         <% if (existing.status === 'rejected' && existing.reviewNote) { %>
           <div style="margin-top:12px;padding:10px 12px;background:var(--panel2);border-radius:8px;border-left:3px solid var(--danger)">
-            <p class="muted" style="font-size:12px;margin:0;line-height:1.6">拒绝原因：<%= existing.reviewNote %></p>
+            <p class="muted" style="font-size:12px;margin:0;line-height:1.6"><%= t('apply_rejection_reason') %><%= existing.reviewNote %></p>
           </div>
         <% } %>
       <% } %>
@@ -49,16 +43,14 @@ const editsLeft = editStatus ? Math.max(0, editMax - editStatus.editsInWindow) :
 
     <% if (existing && !isApproved) { %>
     <div class="panel">
-      <h2 style="font-size:13px;margin-top:0;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em">修改限额</h2>
+      <h2 style="font-size:13px;margin-top:0;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em"><%= t('apply_edit_quota') %></h2>
       <% if (locked) { %>
         <div class="row" style="gap:8px;align-items:center;margin-bottom:8px">
           <span style="font-size:20px">🔒</span>
-          <span style="font-size:14px;color:var(--warn);font-weight:600">已锁定</span>
+          <span style="font-size:14px;color:var(--warn);font-weight:600"><%= t('apply_locked') %></span>
         </div>
         <p class="muted" style="font-size:12px;margin:0;line-height:1.6">
-          修改次数过多，锁定至<br>
-          <strong style="color:var(--text)"><%= new Date(editStatus.lockedUntil).toLocaleString('zh-CN', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' }) %></strong><br>
-          后可再次修改
+          <%= t('apply_locked_until', { time: new Date(editStatus.lockedUntil).toLocaleString(lang === 'ja' ? 'ja-JP' : (lang === 'en' ? 'en-US' : 'zh-CN'), { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' }) }) %>
         </p>
       <% } else { %>
         <div style="margin-bottom:8px">
@@ -66,14 +58,14 @@ const editsLeft = editStatus ? Math.max(0, editMax - editStatus.editsInWindow) :
             <span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;background:<%= i < (editMax - editsLeft) ? 'var(--warn)' : 'var(--ok)' %>"></span>
           <% } %>
         </div>
-        <p class="muted" style="font-size:12px;margin:0">7 天内还可修改 <strong style="color:var(--text)"><%= editsLeft %></strong> 次</p>
-        <p class="muted" style="font-size:11px;margin:6px 0 0;line-height:1.5">超过 <%= editMax %> 次后锁定 24 小时</p>
+        <p class="muted" style="font-size:12px;margin:0"><%- t('apply_edits_remaining', { n: editsLeft }) %></p>
+        <p class="muted" style="font-size:11px;margin:6px 0 0;line-height:1.5"><%= t('apply_edits_lock_rule', { n: editMax }) %></p>
       <% } %>
     </div>
     <% } %>
 
     <div style="padding:0 4px">
-      <a class="btn ghost sm" href="/profile" style="display:block;text-align:center">返回个人资料</a>
+      <a class="btn ghost sm" href="/profile" style="display:block;text-align:center"><%= t('back_to_profile') %></a>
     </div>
 
   </div>
@@ -81,9 +73,9 @@ const editsLeft = editStatus ? Math.max(0, editMax - editStatus.editsInWindow) :
   <!-- 右侧：表单 -->
   <div class="profile-main">
     <div class="panel">
-      <h1 style="margin-top:0;font-size:20px"><%= existing ? '修改申请' : '申请成为作者' %></h1>
+      <h1 style="margin-top:0;font-size:20px"><%= existing ? t('apply_edit_title') : t('creator_apply') %></h1>
       <% if (!existing) { %>
-        <p class="muted" style="margin-bottom:20px;font-size:14px">通过后可开放作者上传入口，用于提交自己的书籍、有声内容或短视频。</p>
+        <p class="muted" style="margin-bottom:20px;font-size:14px"><%= t('apply_intro') %></p>
       <% } %>
 
       <% if (error) { %><div class="err" style="margin-bottom:16px"><%= error %></div><% } %>
@@ -91,8 +83,8 @@ const editsLeft = editStatus ? Math.max(0, editMax - editStatus.editsInWindow) :
       <% if (locked) { %>
         <div style="padding:20px;background:var(--panel2);border-radius:10px;border:1px solid var(--line);text-align:center">
           <p style="font-size:24px;margin:0 0 8px">🔒</p>
-          <p style="margin:0;font-size:14px;color:var(--warn);font-weight:600">修改功能暂时锁定</p>
-          <p class="muted" style="font-size:13px;margin:8px 0 0">锁定至 <%= new Date(editStatus.lockedUntil).toLocaleString('zh-CN') %></p>
+          <p style="margin:0;font-size:14px;color:var(--warn);font-weight:600"><%= t('apply_locked_title') %></p>
+          <p class="muted" style="font-size:13px;margin:8px 0 0"><%= t('apply_locked_until', { time: new Date(editStatus.lockedUntil).toLocaleString(lang === 'ja' ? 'ja-JP' : (lang === 'en' ? 'en-US' : 'zh-CN')) }) %></p>
         </div>
       <% } else { %>
 
@@ -110,64 +102,61 @@ const editsLeft = editStatus ? Math.max(0, editMax - editStatus.editsInWindow) :
 
         <div class="form-row-2" style="margin-bottom:16px">
           <div>
-            <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px">作者名 *</label>
+            <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px"><%= t('apply_label_display_name') %></label>
             <input name="displayName" value="<%= selName %>" required maxlength="80"
               style="width:100%;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)">
           </div>
           <div>
-            <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px">作者类型 *</label>
+            <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px"><%= t('label_author_type') %> *</label>
             <select name="authorType" required
               style="width:100%;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)">
-              <option value="">请选择</option>
-              <option value="novel" <%= selType==='novel'?'selected':'' %>>小说作者</option>
-              <option value="video" <%= selType==='video'?'selected':'' %>>视频作者</option>
-              <option value="both"  <%= selType==='both' ?'selected':'' %>>小说 + 视频作者</option>
+              <option value=""><%= t('option_please_select') %></option>
+              <option value="novel" <%= selType==='novel'?'selected':'' %>><%= L.authorType.novel %></option>
+              <option value="video" <%= selType==='video'?'selected':'' %>><%= L.authorType.video %></option>
+              <option value="both"  <%= selType==='both' ?'selected':'' %>><%= L.authorType.both %></option>
             </select>
           </div>
         </div>
 
         <div style="margin-bottom:16px">
-          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:8px">题材方向 * <span class="muted">(最多选 5 个)</span></label>
+          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:8px"><%= t('apply_label_genres') %> <span class="muted"><%= t('max_n_choices', { n: 5 }) %></span></label>
           <div class="check-grid">
             <% (authorGenres || []).forEach(function(g){ %>
               <label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer">
                 <input type="checkbox" name="genres" value="<%= g %>" <%= selGenres.includes(g)?'checked':'' %>>
-                <%= ({ fantasy:'奇幻', romance:'恋爱', history:'历史', 'sci-fi':'科幻', mystery:'悬疑', horror:'恐怖', 'slice-of-life':'日常', business:'商业', education:'知识/教育', other:'其他' })[g] || g %>
+                <%= getLabel('genre', g) %>
               </label>
             <% }) %>
           </div>
         </div>
 
         <div style="margin-bottom:16px">
-          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px">年龄段 *</label>
+          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px"><%= t('label_age_range') %> *</label>
           <select name="ageRange" required
             style="width:100%;max-width:240px;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)">
-            <option value="">请选择</option>
-            <option value="under18"    <%= selAge==='under18'   ?'selected':'' %>>18 岁以下</option>
-            <option value="18-24"      <%= selAge==='18-24'     ?'selected':'' %>>18–24</option>
-            <option value="25-34"      <%= selAge==='25-34'     ?'selected':'' %>>25–34</option>
-            <option value="35-44"      <%= selAge==='35-44'     ?'selected':'' %>>35–44</option>
-            <option value="45plus"     <%= selAge==='45plus'    ?'selected':'' %>>45 岁以上</option>
-            <option value="prefer-not" <%= selAge==='prefer-not'?'selected':'' %>>不愿透露</option>
+            <option value=""><%= t('option_please_select') %></option>
+            <% Object.keys(L.age).forEach(function(k){ %>
+              <option value="<%= k %>" <%= selAge===k?'selected':'' %>><%= L.age[k] %></option>
+            <% }) %>
           </select>
         </div>
 
         <div style="margin-bottom:16px">
-          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px">作者简介 / 创作方向 *</label>
-          <textarea name="bio" required rows="4" placeholder="例如：历史穿越、有声故事、短剧脚本、角色短视频等。"
+          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px"><%= t('apply_label_bio') %></label>
+          <textarea name="bio" required rows="4" placeholder="<%= t('apply_placeholder_bio') %>"
             style="width:100%;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);resize:vertical;font-size:14px;line-height:1.6"><%= selBio %></textarea>
         </div>
 
         <div style="margin-bottom:24px">
-          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px">样稿或作品链接 <span class="muted">(可选)</span></label>
-          <input name="sampleUrl" value="<%= selUrl %>" placeholder="https://..."
+          <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px"><%= t('apply_label_sample') %> <span class="muted"><%= t('option_optional') %></span></label>
+          <input name="sampleUrl" value="<%= selUrl %>" placeholder="<%= t('apply_placeholder_sample') %>"
             style="width:100%;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)">
         </div>
 
         <div class="row" style="gap:12px">
-          <button class="btn primary" type="submit"><%= existing ? '保存修改' : '提交申请' %></button>
+          <button class="btn primary" type="submit"><%= existing ? t('btn_save_changes') : t('btn_submit_application') %></button>
           <% if (existing && !isApproved) { %>
-            <span class="muted" style="font-size:13px;align-self:center">剩余 <%= editsLeft %> 次修改机会（7天内）</span>
+            <span class="muted" style="font-size:13px;align-self:center"><%- t('apply_remaining_edits', { n: editsLeft }) %></span>
           <% } %>
         </div>
       </form>

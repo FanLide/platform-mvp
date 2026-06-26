@@ -3,6 +3,25 @@ function _getCsrf() {
   return (document.cookie.split('; ').find(function (c) { return c.startsWith('csrf='); }) || '').split('=')[1] || '';
 }
 
+// 客户端 i18n：使用模板渲染到 window.__I18N__ 的字典
+// 调用方式：__i18n.t('md_toolbar_bold') 或 __i18n.t('upload_progress', { pct: 30 })
+(function () {
+  var dict = window.__I18N__ || {};
+  window.__i18n = {
+    t: function (key, vars) {
+      var s = dict[key];
+      if (s == null) return key;
+      if (vars) {
+        Object.keys(vars).forEach(function (k) {
+          s = s.replace('{' + k + '}', vars[k]);
+        });
+      }
+      return s;
+    },
+    has: function (key) { return dict[key] != null; }
+  };
+})();
+
 // 音频/视频进度记忆：恢复 + 定时上报
 (function () {
   document.querySelectorAll('[data-progress]').forEach(function (el) {
@@ -159,11 +178,11 @@ function _getCsrf() {
     var wrap = document.createElement('div');
     wrap.className = 'markdown-tools';
     wrap.innerHTML =
-      '<button type="button" data-md="# ">标题</button>' +
-      '<button type="button" data-md="**加粗**">加粗</button>' +
-      '<button type="button" data-md="> ">引用</button>' +
-      '<button type="button" data-md="---\\n">分隔线</button>' +
-      '<button type="button" data-preview="1">预览</button>';
+      '<button type="button" data-md="# ">' + __i18n.t('md_toolbar_heading') + '</button>' +
+      '<button type="button" data-md="****">' + __i18n.t('md_toolbar_bold') + '</button>' +
+      '<button type="button" data-md="> ">' + __i18n.t('md_toolbar_quote') + '</button>' +
+      '<button type="button" data-md="---\n">' + __i18n.t('md_toolbar_hr') + '</button>' +
+      '<button type="button" data-preview="1">' + __i18n.t('md_toolbar_preview') + '</button>';
     textarea.parentNode.insertBefore(wrap, textarea);
 
     var preview = document.createElement('div');

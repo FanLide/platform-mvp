@@ -9,9 +9,11 @@ const { marked } = require('marked');
 const db = require('./lib/db');
 const auth = require('./lib/auth');
 const i18n = require('./lib/i18n');
+const labels = require('./lib/labels');
 const csrf = require('./lib/csrf');
 const notify = require('./lib/notify');
 const mediaStorage = require('./lib/media-storage');
+const mailer = require('./lib/mailer');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -91,6 +93,7 @@ async function persistUploadedMedia(req, res, next) {
 
 app.use(auth.attachUser(db));
 app.use(i18n.middleware());
+app.use(labels.middleware());
 app.use(csrf.middleware());
 
 // ---------- 登录限流（内存，MVP 用；生产换 Redis） ----------
@@ -487,83 +490,7 @@ function createEmailVerification(d, user) {
 function sendEmailVerification(d, user) {
   const token = createEmailVerification(d, user);
   const verifyUrl = BASE_URL + '/verify-email/' + token;
-  return notify.sendMail(d, db, {
-    to: user.email,
-    subject: '请验证邮箱 / メールアドレス確認',
-    body: `请在 24 小时内打开以下链接完成邮箱验证：\n${verifyUrl}\n\nこのリンクは24時間有効です。\n${verifyUrl}`,
-    html: emailTemplate({
-      title: '请验证邮箱 / メールアドレス確認',
-      intro: '请在 24 小时内点击下方按钮完成邮箱验证。',
-      buttonText: '验证邮箱',
-      buttonUrl: verifyUrl,
-      details: `如果按钮无法打开，请复制以下链接到浏览器：\n${verifyUrl}`,
-      footer: '如果你没有注册账号，请忽略此邮件。'
-    })
-  });
-}
-function emailTemplate({ title, intro, buttonText, buttonUrl, details, footer }) {
-  const detailHtml = String(details || '')
-    .split('\n')
-    .map((line) => line ? line : '&nbsp;')
-    .join('<br>');
-  return `<!doctype html>
-<html lang="zh" xmlns="http://www.w3.org/1999/xhtml">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="x-apple-disable-message-reformatting">
-  <title>${title}</title>
-  <style>
-    body, html { margin:0!important; padding:0!important; width:100%!important; background:#F5EFE6!important; }
-    table { border-collapse:collapse; mso-table-lspace:0; mso-table-rspace:0; }
-    img { border:0; max-width:100%; }
-    @media only screen and (max-width:640px) {
-      .email-card { border-radius:0!important; }
-      .email-pad  { padding:28px 20px 24px!important; }
-    }
-  </style>
-</head>
-<body style="margin:0;padding:0;background:#F5EFE6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,'Hiragino Sans GB','Microsoft YaHei',sans-serif;">
-  <!--[if mso]><table role="presentation" width="100%" style="background:#F5EFE6;"><tr><td><![endif]-->
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
-         style="width:100%;min-width:100%;background:#F5EFE6;padding:36px 0;">
-    <tr>
-      <td align="center" style="padding:0 16px;">
-        <table role="presentation" class="email-card" width="640" cellspacing="0" cellpadding="0"
-               style="width:100%;max-width:640px;background:#1A1612;border-radius:14px;overflow:hidden;">
-          <!-- header accent bar -->
-          <tr>
-            <td style="height:4px;background:linear-gradient(90deg,#C8922A,#E8B84B);font-size:0;line-height:0;">&nbsp;</td>
-          </tr>
-          <!-- body -->
-          <tr>
-            <td class="email-pad" style="padding:36px 40px 36px;">
-              <p style="margin:0 0 20px;color:#7A6E64;font-size:13px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;">物語ライブラリ</p>
-              <h1 style="margin:0 0 20px;color:#D6A033;font-size:24px;line-height:1.35;font-weight:700;">${title}</h1>
-              <p style="margin:0 0 30px;color:#BEB4A8;font-size:15px;line-height:1.8;">${intro}</p>
-              ${buttonUrl ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 30px;">
-                <tr>
-                  <td bgcolor="#C8922A" style="border-radius:9px;">
-                    <a href="${buttonUrl}" style="display:inline-block;padding:14px 36px;color:#14100D;text-decoration:none;font-size:15px;font-weight:700;line-height:1.2;">${buttonText}</a>
-                  </td>
-                </tr>
-              </table>` : ''}
-              ${details ? `<p style="margin:0;color:#83796F;font-size:13px;line-height:1.75;word-break:break-word;overflow-wrap:anywhere;">${detailHtml}</p>` : ''}
-              ${footer ? `<div style="height:1px;background:#2E2720;margin:30px 0;"></div>
-              <p style="margin:0;color:#5C534A;font-size:12px;line-height:1.75;">${footer}</p>` : ''}
-            </td>
-          </tr>
-        </table>
-        <!-- bottom margin -->
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-          <tr><td style="height:24px;"></td></tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-  <!--[if mso]></td></tr></table><![endif]-->
-</body>
-</html>`;
+  return notify.sendMail(d, db, mailer.buildVerifyEmailMail(mailer.pickUserLang(user), user.email, verifyUrl));
 }
 function removeUploadedFile(url) {
   if (mediaStorage.keyFromUrl(url)) {
@@ -834,6 +761,7 @@ app.get('/register', (req, res) => res.render('register', {
   error: null,
   next: req.query.next || '/',
   inviteCode: req.query.invite || req.query.inviteCode || '',
+  selectedGenres: [],
   authorTypes: AUTHOR_TYPES,
   authorGenres: AUTHOR_GENRES,
   ageRanges: AGE_RANGES,
@@ -916,9 +844,9 @@ app.get('/verify-email-sent', (req, res) => {
 app.get('/verify-email/:token', (req, res) => {
   const d = db.read();
   const token = (d.emailVerificationTokens || []).find((x) => x.token === req.params.token && !x.usedAt && x.expiresAt > Date.now());
-  if (!token) return res.render('verify-email-result', { ok: false, error: '验证链接已失效，请登录后重新发送验证邮件。', noindex: true });
+  if (!token) return res.render('verify-email-result', { ok: false, error: i18n.t(res.locals.lang, 'err_verify_link_invalid'), noindex: true });
   const user = d.users.find((u) => u.id === token.userId && u.email === token.email);
-  if (!user) return res.render('verify-email-result', { ok: false, error: '账号不存在或邮箱已变更。', noindex: true });
+  if (!user) return res.render('verify-email-result', { ok: false, error: i18n.t(res.locals.lang, 'err_account_missing'), noindex: true });
   user.emailVerified = true;
   user.emailVerifiedAt = Date.now();
   token.usedAt = Date.now();
@@ -960,7 +888,7 @@ app.post('/login', csrf.protect, (req, res) => {
   }
   if (u.suspended) {
     _recordFail(ip, email);
-    return res.render('login', { error: '账号已被封禁，请联系管理员。', next: nextUrl, noindex: true });
+    return res.render('login', { error: i18n.t(res.locals.lang, 'err_account_suspended'), next: nextUrl, noindex: true });
   }
   _clearRate(ip, email);
   csrf.refresh(res);
@@ -999,26 +927,15 @@ app.post('/forgot-password', csrf.protect, (req, res) => {
   const email = (req.body.email || '').trim();
   const d = db.read();
   const u = d.users.find((x) => x.email === email);
+  const lang = u ? mailer.pickUserLang(u) : res.locals.lang;
   if (u) {
     const token = db.id() + db.id();
     d.resetTokens.push({ token, userId: u.id, expiresAt: Date.now() + 60 * 60 * 1000, usedAt: null, createdAt: Date.now() });
     const resetUrl = BASE_URL + '/reset-password/' + token;
-    notify.sendMail(d, db, {
-      to: u.email,
-      subject: '密码重置 / パスワード再設定',
-      body: `请在 1 小时内打开以下链接重置密码：\n${resetUrl}\n\nこのリンクは1時間有効です。\n${resetUrl}`,
-      html: emailTemplate({
-        title: '密码重置 / パスワード再設定',
-        intro: '请在 1 小时内点击下方按钮重置密码。',
-        buttonText: '重置密码',
-        buttonUrl: resetUrl,
-        details: `如果按钮无法打开，请复制以下链接到浏览器：\n${resetUrl}`,
-        footer: '如果你没有申请重置密码，请忽略此邮件。'
-      })
-    });
+    notify.sendMail(d, db, mailer.buildResetPasswordMail(lang, u.email, resetUrl));
   }
   db.write(d);
-  res.render('forgot-password', { msg: '如果邮箱存在，重置链接已发送，请检查收件箱和垃圾邮件。', error: null, noindex: true });
+  res.render('forgot-password', { msg: i18n.t(res.locals.lang, 'msg_forgot_success'), error: null, noindex: true });
 });
 app.get('/reset-password/:token', (req, res) => {
   const d = db.read();
@@ -1028,26 +945,14 @@ app.get('/reset-password/:token', (req, res) => {
 app.post('/reset-password/:token', csrf.protect, (req, res) => {
   const d = db.read();
   const token = d.resetTokens.find((x) => x.token === req.params.token && !x.usedAt && x.expiresAt > Date.now());
-  if (!token) return res.render('reset-password', { token: req.params.token, valid: false, error: '链接已失效，请重新申请。', noindex: true });
+  if (!token) return res.render('reset-password', { token: req.params.token, valid: false, error: i18n.t(res.locals.lang, 'err_reset_link_invalid'), noindex: true });
   const password = req.body.password || '';
-  if (password.length < 8) return res.render('reset-password', { token: req.params.token, valid: true, error: '新密码至少 8 位。', noindex: true });
+  if (password.length < 8) return res.render('reset-password', { token: req.params.token, valid: true, error: i18n.t(res.locals.lang, 'err_password_short'), noindex: true });
   const u = d.users.find((x) => x.id === token.userId);
-  if (!u) return res.render('reset-password', { token: req.params.token, valid: false, error: '账号不存在。', noindex: true });
+  if (!u) return res.render('reset-password', { token: req.params.token, valid: false, error: i18n.t(res.locals.lang, 'err_account_not_found'), noindex: true });
   u.passHash = auth.hashPassword(password);
   token.usedAt = Date.now();
-  notify.sendMail(d, db, {
-    to: u.email,
-    subject: '密码已重置 / パスワードが変更されました',
-    body: '你的密码已成功重置。如果不是本人操作，请尽快联系管理员。',
-    html: emailTemplate({
-      title: '密码已重置 / パスワードが変更されました',
-      intro: '你的账号密码已成功更新。',
-      buttonText: '重新设置密码',
-      buttonUrl: BASE_URL + '/forgot-password',
-      details: '',
-      footer: '如果这不是本人操作，请立即重新设置密码或联系管理员。'
-    })
-  });
+  notify.sendMail(d, db, mailer.buildPasswordChangedMail(mailer.pickUserLang(u), u.email, BASE_URL + '/forgot-password'));
   db.write(d);
   res.redirect('/login');
 });

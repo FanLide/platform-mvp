@@ -7,7 +7,7 @@
   <label><%= t('label_email') %></label><input name="email" type="email" required />
   <label><%= t('label_password') %></label><input name="password" type="password" required />
   <p style="margin-top:16px"><button class="btn primary" style="width:100%"><%= t('btn_login') %></button></p>
-  <p class="muted"><a href="/forgot-password">忘记密码？</a></p>
+  <p class="muted"><a href="/forgot-password"><%= t('link_forgot_password') %></a></p>
   <p class="muted"><%= t('no_account') %> <a href="/register?next=<%= encodeURIComponent(next) %>"><%= t('link_register') %></a></p>
 </form>
 <%- include('partials/footer') %>

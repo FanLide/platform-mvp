@@ -1,7 +1,7 @@
-<%- include('partials/header', { pageTitle: '未找到' }) %>
+<%- include('partials/header', { pageTitle: t('page_404') }) %>
 <div class="panel" style="margin-top:40px;text-align:center">
   <h1 style="border:none">404</h1>
-  <p class="muted">页面不存在。</p>
-  <a class="btn" href="/">返回首页</a>
+  <p class="muted"><%= t('msg_404') %></p>
+  <a class="btn" href="/"><%= t('back_to_home') %></a>
 </div>
 <%- include('partials/footer') %>

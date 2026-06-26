@@ -1,28 +1,28 @@
-<%- include('partials/header', { pageTitle: '邮箱验证 · 物語ライブラリ', noindex: true }) %>
+<%- include('partials/header', { pageTitle: t('page_verify_email_sent'), noindex: true }) %>
 
 <div style="min-height:60vh;display:flex;align-items:center;justify-content:center">
   <div style="max-width:480px;width:100%;text-align:center;padding:48px 24px">
     <div style="width:56px;height:56px;border-radius:50%;background:rgba(200,146,42,0.12);border:1px solid rgba(200,146,42,0.3);display:flex;align-items:center;justify-content:center;margin:0 auto 24px;font-size:24px">✉</div>
-    <h1 style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:28px;margin:0 0 12px">请验证邮箱</h1>
+    <h1 style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:28px;margin:0 0 12px"><%= t('verify_email_title') %></h1>
     <% if (resent === '1') { %>
-      <p style="color:var(--ok);font-size:15px;line-height:1.75;margin-bottom:8px">验证邮件已重新发送，请检查收件箱和垃圾邮件。</p>
+      <p style="color:var(--ok);font-size:15px;line-height:1.75;margin-bottom:8px"><%= t('verify_email_resent_ok') %></p>
     <% } else if (resent === '0') { %>
-      <p class="muted" style="font-size:15px;line-height:1.75;margin-bottom:8px">当前账号已验证或无法重新发送验证邮件。</p>
+      <p class="muted" style="font-size:15px;line-height:1.75;margin-bottom:8px"><%= t('verify_email_resent_fail') %></p>
     <% } else { %>
-      <p class="muted" style="font-size:15px;line-height:1.75;margin-bottom:8px">验证邮件已发送，请检查收件箱并点击链接完成验证。</p>
+      <p class="muted" style="font-size:15px;line-height:1.75;margin-bottom:8px"><%= t('verify_email_sent_text') %></p>
     <% } %>
-    <p class="muted" style="font-size:13px;margin-bottom:18px">没收到？请先检查垃圾邮件，也可以在这里重新发送。</p>
+    <p class="muted" style="font-size:13px;margin-bottom:18px"><%= t('verify_email_not_received') %></p>
     <% if (currentUser && !currentUser.emailVerified) { %>
       <form method="post" action="/email-verification/resend" style="margin:0 0 18px">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
         <input type="hidden" name="next" value="<%= next %>" />
         <input type="hidden" name="redirect" value="verify-email-sent" />
-        <button class="btn ghost">重新发送验证邮件</button>
+        <button class="btn ghost"><%= t('btn_resend_verification') %></button>
       </form>
     <% } %>
     <div class="row" style="justify-content:center;gap:12px">
-      <a class="btn primary" href="<%= next %>">继续浏览</a>
-      <a class="btn ghost" href="/profile">个人资料</a>
+      <a class="btn primary" href="<%= next %>"><%= t('btn_continue_browsing') %></a>
+      <a class="btn ghost" href="/profile"><%= t('nav_profile') %></a>
     </div>
   </div>
 </div>

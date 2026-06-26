@@ -1,4 +1,4 @@
-<%- include('partials/header', { pageTitle: t('page_profile') + ' · 物語ライブラリ', noindex: true }) %>
+<%- include('partials/header', { pageTitle: t('page_profile') + ' · ' + t('site_name'), noindex: true }) %>
 
 <%
   const profile = (fullUser && fullUser.profile) || {};
@@ -7,22 +7,9 @@
   const bannerTone = profile.bannerTone || 'library';
   const avatarUrl = profile.avatarUrl || '';
   const bannerUrl = profile.bannerUrl || '';
-  const signature = profile.signature || '把下一章留给今晚。';
-  const genreLabels = {
-    fantasy: '奇幻',
-    romance: '恋爱',
-    history: '历史',
-    'sci-fi': '科幻',
-    mystery: '悬疑',
-    horror: '恐怖',
-    'slice-of-life': '日常',
-    business: '商业',
-    education: '知识/教育',
-    other: '其他'
-  };
-  const readingModeLabels = { text: '文字阅读', audio: '有声收听', video: '短剧/视频', mixed: '都喜欢' };
+  const signature = profile.signature || t('default_signature');
   const selectedGenres = Array.isArray(profile.favoriteGenres) ? profile.favoriteGenres : [];
-  const bannerLabels = { library: '藏书馆', night: '夜读', sakura: '樱花', paper: '手稿' };
+  const locale = lang === 'ja' ? 'ja-JP' : (lang === 'en' ? 'en-US' : 'zh-CN');
 %>
 
 <section class="profile-cover-card" id="profile-cover-preview">
@@ -32,13 +19,13 @@
   <div class="profile-hero">
     <div class="profile-avatar <%= avatarTone %>" id="profile-avatar-preview"<% if (avatarUrl) { %> style="background-image:url('<%= avatarUrl %>');background-size:cover;background-position:center"<% } %>><% if (!avatarUrl) { %><%= displayName.slice(0, 1).toUpperCase() %><% } %></div>
     <div class="profile-hero-copy">
-      <p class="profile-kicker">Reader Profile</p>
+      <p class="profile-kicker"><%= t('profile_kicker_reader') %></p>
       <h1><%= displayName %></h1>
       <p class="profile-signature"><%= signature %></p>
       <div class="profile-meta-row">
         <span><%= currentUser.email %></span>
         <% if (profile.handle) { %><span>@<%= profile.handle %></span><% } %>
-        <% if (fullUser && fullUser.member) { %><span>会员读者</span><% } else { %><span>普通读者</span><% } %>
+        <% if (fullUser && fullUser.member) { %><span><%= t('member_status_member') %></span><% } else { %><span><%= t('member_status_regular') %></span><% } %>
       </div>
     </div>
   </div>
@@ -56,16 +43,16 @@
   <div class="profile-sidebar">
 
     <div class="panel profile-mini-card">
-      <h2>账号状态</h2>
+      <h2><%= t('profile_account_status') %></h2>
       <% if (fullUser && fullUser.emailVerified) { %>
-        <div class="status-line ok"><span></span>邮箱已验证</div>
+        <div class="status-line ok"><span></span><%= t('profile_email_verified') %></div>
         <p class="muted"><%= currentUser.email %></p>
       <% } else { %>
-        <div class="status-line warn"><span></span>邮箱未验证</div>
-        <p class="muted">验证后可访问登录专属内容</p>
+        <div class="status-line warn"><span></span><%= t('profile_email_unverified') %></div>
+        <p class="muted"><%= t('profile_email_unverified_hint') %></p>
         <form method="post" action="/email-verification/resend">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button class="btn primary sm" style="width:100%">重新发送验证邮件</button>
+          <button class="btn primary sm" style="width:100%"><%= t('btn_resend_verification') %></button>
         </form>
       <% } %>
     </div>
@@ -75,7 +62,7 @@
       <p class="muted"><%= t('invite_code_hint') %></p>
       <div class="invite-copy-box">
         <input id="invite-code-input" value="<%= fullUser && fullUser.inviteCode ? fullUser.inviteCode : '' %>" readonly onclick="this.select()">
-        <button class="icon-btn" type="button" data-copy-invite aria-label="复制邀请码" title="复制邀请码">
+        <button class="icon-btn" type="button" data-copy-invite aria-label="<%= t('a11y_copy_invite') %>" title="<%= t('a11y_copy_invite') %>">
           <span aria-hidden="true">⧉</span>
         </button>
       </div>
@@ -100,17 +87,17 @@
         <div class="row" style="gap:8px;margin-bottom:8px">
           <span class="tag"><%= authorApplication.status %></span>
         </div>
-        <p class="muted">类型：<%= ({ novel:'小说作者', video:'视频作者', both:'小说+视频' })[authorApplication.authorType] || '未填写' %></p>
-        <p class="muted">题材：<%= (authorApplication.genres || []).map(function(g){ return genreLabels[g] || ({ horror:'恐怖', business:'商业', education:'知识/教育', other:'其他' })[g] || g }).join('、') || '未填写' %></p>
+        <p class="muted"><%= t('apply_type_label') %><%= getLabel('authorType', authorApplication.authorType) || t('placeholder_not_filled') %></p>
+        <p class="muted">题材：<%= (authorApplication.genres || []).map(function(g){ return getLabel('genre', g); }).filter(Boolean).join('、') || t('placeholder_not_filled') %></p>
         <% if (authorApplication.status === 'approved') { %>
-          <a class="btn primary sm" href="/author" style="display:block;text-align:center;margin-bottom:8px">进入作者工作台</a>
+          <a class="btn primary sm" href="/author" style="display:block;text-align:center;margin-bottom:8px"><%= t('btn_enter_author_studio') %></a>
         <% } %>
-        <a class="btn ghost sm" href="/creator/apply" style="display:block;text-align:center">更新申请</a>
+        <a class="btn ghost sm" href="/creator/apply" style="display:block;text-align:center"><%= t('btn_update_application') %></a>
       <% } else { %>
         <% if (fullUser && fullUser.authorProfile && fullUser.authorProfile.status === 'draft') { %>
-          <p class="muted">已保存注册时选择的作者意向，可继续提交完整申请。</p>
+          <p class="muted"><%= t('profile_author_intent_draft') %></p>
         <% } else { %>
-          <p class="muted">申请通过后可上传书籍、有声或短视频内容。</p>
+          <p class="muted"><%= t('profile_author_intent_cta') %></p>
         <% } %>
         <a class="btn primary sm" href="/creator/apply" style="display:block;text-align:center"><%= t('creator_apply') %></a>
       <% } %>
@@ -122,79 +109,79 @@
 
     <div class="profile-dashboard-grid">
       <div class="panel profile-info-card">
-        <h2>基本信息</h2>
+        <h2><%= t('profile_section_basic') %></h2>
         <dl class="profile-info-list">
-          <div><dt>昵称</dt><dd><%= displayName %></dd></div>
-          <div><dt>用户名</dt><dd><%= profile.handle ? ('@' + profile.handle) : '未设置' %></dd></div>
-          <div><dt>会员</dt><dd><%= fullUser && fullUser.member ? '会员读者' : '普通读者' %></dd></div>
-          <div><dt>加入时间</dt><dd><%= fullUser && fullUser.createdAt ? new Date(fullUser.createdAt).toLocaleDateString('ja-JP') : '-' %></dd></div>
+          <div><dt><%= t('profile_label_name') %></dt><dd><%= displayName %></dd></div>
+          <div><dt><%= t('profile_label_handle') %></dt><dd><%= profile.handle ? ('@' + profile.handle) : t('placeholder_not_set') %></dd></div>
+          <div><dt><%= t('profile_label_membership') %></dt><dd><%= fullUser && fullUser.member ? t('member_status_member') : t('member_status_regular') %></dd></div>
+          <div><dt><%= t('profile_label_joined') %></dt><dd><%= fullUser && fullUser.createdAt ? new Date(fullUser.createdAt).toLocaleDateString(locale) : '-' %></dd></div>
         </dl>
       </div>
       <div class="panel profile-info-card">
-        <h2>读者数据</h2>
+        <h2><%= t('profile_section_reader_stats') %></h2>
         <div class="profile-stat-grid">
-          <div><strong><%= readerSummary.stats.startedWorksCount %></strong><span>触达作品</span></div>
-          <div><strong><%= readerSummary.stats.libraryCount %></strong><span>书架</span></div>
-          <div><strong><%= readerSummary.stats.followedWorkCount %></strong><span>关注作品</span></div>
-          <div><strong><%= readerSummary.stats.followedAuthorCount %></strong><span>关注作者</span></div>
-          <div><strong><%= readerSummary.stats.reviewCount %></strong><span>评价</span></div>
+          <div><strong><%= readerSummary.stats.startedWorksCount %></strong><span><%= t('stat_reached_works') %></span></div>
+          <div><strong><%= readerSummary.stats.libraryCount %></strong><span><%= t('stat_library') %></span></div>
+          <div><strong><%= readerSummary.stats.followedWorkCount %></strong><span><%= t('stat_followed_works') %></span></div>
+          <div><strong><%= readerSummary.stats.followedAuthorCount %></strong><span><%= t('stat_followed_authors') %></span></div>
+          <div><strong><%= readerSummary.stats.reviewCount %></strong><span><%= t('stat_reviews') %></span></div>
         </div>
       </div>
     </div>
 
     <div class="panel profile-info-card">
-      <h2>最近阅读</h2>
+      <h2><%= t('profile_section_recent_reading') %></h2>
       <% if (readerSummary.recentProgress.length) { %>
         <div class="profile-activity-list">
           <% readerSummary.recentProgress.forEach(function(item) { %>
             <a href="/chapter/<%= item.ch.id %>">
               <span><%= item.work.title %> · <%= item.ch.title %></span>
-              <em><%= new Date(item.updatedAt).toLocaleDateString('ja-JP', {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) %></em>
+              <em><%= new Date(item.updatedAt).toLocaleDateString(locale, {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) %></em>
             </a>
           <% }) %>
         </div>
       <% } else { %>
-        <p class="muted">还没有阅读记录。</p>
+        <p class="muted"><%= t('profile_no_recent_reading') %></p>
       <% } %>
     </div>
 
     <div class="profile-dashboard-grid">
       <div class="panel profile-info-card">
-        <h2>关注作品</h2>
+        <h2><%= t('profile_section_followed_works') %></h2>
         <% if (readerSummary.followedWorks.length) { %>
           <div class="profile-activity-list">
             <% readerSummary.followedWorks.forEach(function(item) { %>
-              <a href="/work/<%= item.work.slug %>"><span><%= item.work.title %></span><em><%= item.work.genre || '未分类' %></em></a>
+              <a href="/work/<%= item.work.slug %>"><span><%= item.work.title %></span><em><%= item.work.genre ? getLabel('genre', item.work.genre) : t('uncategorized') %></em></a>
             <% }) %>
           </div>
         <% } else { %>
-          <p class="muted">还没有关注作品。</p>
+          <p class="muted"><%= t('profile_no_followed_works') %></p>
         <% } %>
       </div>
       <div class="panel profile-info-card">
-        <h2>关注作者</h2>
+        <h2><%= t('profile_section_followed_authors') %></h2>
         <% if (readerSummary.followedAuthors.length) { %>
           <div class="profile-activity-list">
             <% readerSummary.followedAuthors.forEach(function(item) { %>
-              <div><span><%= item.author.authorProfile.displayName || item.author.name %></span><em><%= item.author.authorProfile.authorType || '作者' %></em></div>
+              <div><span><%= item.author.authorProfile.displayName || item.author.name %></span><em><%= item.author.authorProfile.authorType ? getLabel('authorType', item.author.authorProfile.authorType) : t('label_author') %></em></div>
             <% }) %>
           </div>
         <% } else { %>
-          <p class="muted">还没有关注作者。</p>
+          <p class="muted"><%= t('profile_no_followed_authors') %></p>
         <% } %>
       </div>
     </div>
 
     <div class="panel profile-info-card">
-      <h2>我的评价</h2>
+      <h2><%= t('profile_section_my_reviews') %></h2>
       <% if (readerSummary.myReviews.length) { %>
         <div class="profile-activity-list">
           <% readerSummary.myReviews.forEach(function(item) { %>
-            <a href="/work/<%= item.work.slug %>#reviews"><span><%= item.work.title %> · ★ <%= item.review.rating %></span><em><%= item.review.body || '无文字评价' %></em></a>
+            <a href="/work/<%= item.work.slug %>#reviews"><span><%= item.work.title %> · ★ <%= item.review.rating %></span><em><%= item.review.body || t('placeholder_no_review_text') %></em></a>
           <% }) %>
         </div>
       <% } else { %>
-        <p class="muted">还没有评价。</p>
+        <p class="muted"><%= t('profile_no_reviews') %></p>
       <% } %>
     </div>
 
@@ -202,27 +189,27 @@
       <div class="panel profile-info-card">
         <div class="section-head">
           <div>
-            <p class="profile-kicker">Author Metrics</p>
-            <h2>作者数据</h2>
+            <p class="profile-kicker"><%= t('profile_kicker_author') %></p>
+            <h2><%= t('profile_section_author_stats') %></h2>
           </div>
-          <a class="btn sm primary" href="/author">作者工作台</a>
+          <a class="btn sm primary" href="/author"><%= t('nav_author_studio') %></a>
         </div>
         <div class="profile-stat-grid">
-          <div><strong><%= authorSummary.workCount %></strong><span>作品</span></div>
-          <div><strong><%= authorSummary.chapterCount %></strong><span>章节</span></div>
-          <div><strong><%= authorSummary.authorFollowerCount %></strong><span>作者关注者</span></div>
-          <div><strong><%= authorSummary.totalWorkFollowers %></strong><span>作品关注</span></div>
-          <div><strong><%= authorSummary.totalLibraryAdds %></strong><span>书架收藏</span></div>
-          <div><strong><%= authorSummary.reachedReaderCount %></strong><span>触达读者</span></div>
-          <div><strong><%= authorSummary.totalReviews %></strong><span>评价</span></div>
-          <div><strong><%= authorSummary.averageRating %></strong><span>平均评分</span></div>
+          <div><strong><%= authorSummary.workCount %></strong><span><%= t('author_stat_works') %></span></div>
+          <div><strong><%= authorSummary.chapterCount %></strong><span><%= t('author_stat_chapters') %></span></div>
+          <div><strong><%= authorSummary.authorFollowerCount %></strong><span><%= t('author_stat_followers') %></span></div>
+          <div><strong><%= authorSummary.totalWorkFollowers %></strong><span><%= t('author_stat_work_follows') %></span></div>
+          <div><strong><%= authorSummary.totalLibraryAdds %></strong><span><%= t('author_stat_library') %></span></div>
+          <div><strong><%= authorSummary.reachedReaderCount %></strong><span><%= t('author_stat_reached_readers') %></span></div>
+          <div><strong><%= authorSummary.totalReviews %></strong><span><%= t('author_stat_reviews') %></span></div>
+          <div><strong><%= authorSummary.averageRating %></strong><span><%= t('author_stat_avg_rating') %></span></div>
         </div>
-        <p class="muted" style="font-size:12px;margin-bottom:0">触达读者基于 progress 记录的 distinct userId，不等于真实阅读量或完读人数。</p>
+        <p class="muted" style="font-size:12px;margin-bottom:0"><%= t('author_stat_reached_readers_hint') %></p>
       </div>
     <% } %>
 
     <details class="panel profile-edit-panel profile-settings-details" id="profile-edit-details">
-      <summary><span>编辑资料</span><span aria-hidden="true">›</span></summary>
+      <summary><span><%= t('profile_edit_title') %></span><span aria-hidden="true">›</span></summary>
       <div class="profile-settings-body">
 
       <form id="profile-details-form" method="post" action="/profile/details" enctype="multipart/form-data">
@@ -233,28 +220,28 @@
 
           <!-- Banner -->
           <div class="media-upload-col media-upload-col--banner">
-            <span class="media-upload-label">封面 Banner</span>
+            <span class="media-upload-label"><%= t('profile_label_banner') %></span>
             <div class="img-upload-zone banner-upload-zone" id="banner-upload-zone">
               <% if (bannerUrl) { %>
-                <img src="<%= bannerUrl %>" alt="Banner" class="img-upload-preview" id="bannerPreview">
-                <button type="button" class="img-clear-btn" data-clear-img="banner" title="删除">✕</button>
+                <img src="<%= bannerUrl %>" alt="<%= t('a11y_banner_image') %>" class="img-upload-preview" id="bannerPreview">
+                <button type="button" class="img-clear-btn" data-clear-img="banner" title="<%= t('btn_delete') %>">✕</button>
               <% } else { %>
                 <img src="" alt="" class="img-upload-preview" id="bannerPreview" hidden>
               <% } %>
               <div class="img-upload-placeholder" id="bannerPlaceholder"<% if (bannerUrl) { %> hidden<% } %>>
                 <svg class="upload-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-                <span>点击或拖拽上传</span>
-                <small>建议 1200×300 · JPG PNG WebP</small>
+                <span><%= t('profile_upload_banner_hint') %></span>
+                <small><%= t('profile_upload_banner_spec') %></small>
               </div>
               <input type="file" name="banner" accept="image/*" class="img-upload-input" id="bannerInput">
             </div>
             <div class="tone-chips-row">
-              <span class="tone-chips-label">预设主题</span>
+              <span class="tone-chips-label"><%= t('profile_choose_preset_theme') %></span>
               <div class="banner-picker-inline">
-                <% Object.keys(bannerLabels).forEach(function(tone) { %>
+                <% Object.keys(L.banner).forEach(function(tone) { %>
                   <label class="banner-choice <%= tone %>">
                     <input type="radio" name="bannerTone" value="<%= tone %>" <%= bannerTone === tone ? 'checked' : '' %>>
-                    <span><%= bannerLabels[tone] %></span>
+                    <span><%= L.banner[tone] %></span>
                   </label>
                 <% }) %>
               </div>
@@ -264,23 +251,23 @@
 
           <!-- 头像 -->
           <div class="media-upload-col media-upload-col--avatar">
-            <span class="media-upload-label">头像</span>
+            <span class="media-upload-label"><%= t('profile_label_avatar') %></span>
             <div class="img-upload-zone avatar-upload-zone" id="avatar-upload-zone">
               <% if (avatarUrl) { %>
-                <img src="<%= avatarUrl %>" alt="Avatar" class="img-upload-preview" id="avatarPreview">
-                <button type="button" class="img-clear-btn" data-clear-img="avatar" title="删除">✕</button>
+                <img src="<%= avatarUrl %>" alt="<%= t('a11y_avatar_image') %>" class="img-upload-preview" id="avatarPreview">
+                <button type="button" class="img-clear-btn" data-clear-img="avatar" title="<%= t('btn_delete') %>">✕</button>
               <% } else { %>
                 <img src="" alt="" class="img-upload-preview" id="avatarPreview" hidden>
               <% } %>
               <div class="img-upload-placeholder" id="avatarPlaceholder"<% if (avatarUrl) { %> hidden<% } %>>
                 <svg class="upload-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
-                <span>上传头像</span>
-                <small>200×200</small>
+                <span><%= t('profile_upload_avatar_hint') %></span>
+                <small><%= t('profile_upload_avatar_spec') %></small>
               </div>
               <input type="file" name="avatar" accept="image/*" class="img-upload-input" id="avatarInput">
             </div>
             <div class="tone-chips-row">
-              <span class="tone-chips-label">色调（无图时）</span>
+              <span class="tone-chips-label"><%= t('profile_choose_avatar_tone') %></span>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <% ['gold', 'rose', 'green', 'ink'].forEach(function(tone) { %>
                   <label class="tone-choice <%= tone %>">
@@ -298,7 +285,7 @@
         <!-- ── 文字信息区 ── -->
         <div class="profile-fields-section">
           <div class="profile-fields-head">
-            <p class="profile-kicker">Public Identity</p>
+            <p class="profile-kicker"><%= t('profile_kicker_public') %></p>
             <h3><%= t('profile_section_info') %></h3>
           </div>
 
@@ -309,51 +296,51 @@
               <input type="hidden" name="name" value="<%= displayName %>" data-name-hidden>
               <div class="name-view" data-name-view>
                 <span><%= displayName %></span>
-                <button class="btn sm ghost" type="button" data-name-edit>修改</button>
+                <button class="btn sm ghost" type="button" data-name-edit><%= t('btn_edit') %></button>
               </div>
               <div class="name-field" data-name-field hidden>
                 <input type="text" value="<%= displayName %>" maxlength="60" data-name-input>
-                <button class="btn sm ghost" type="button" data-name-cancel>取消</button>
+                <button class="btn sm ghost" type="button" data-name-cancel><%= t('btn_cancel') %></button>
               </div>
             </div>
           </div>
           <div>
-            <label>用户名 <small class="field-hint">仅小写字母、数字、_ -</small></label>
+            <label><%= t('profile_label_handle') %> <small class="field-hint">仅小写字母、数字、_ -</small></label>
             <div class="handle-input"><span>@</span><input type="text" name="handle" id="handleInput" value="<%= profile.handle || '' %>" maxlength="32" placeholder="reader-name" autocomplete="off"></div>
             <p class="handle-preview" id="handlePreview" style="display:none"></p>
           </div>
         </div>
 
 
-        <label>签名</label>
-        <input type="text" name="signature" value="<%= profile.signature || '' %>" maxlength="80" placeholder="一句话介绍你的阅读口味">
+        <label><%= t('profile_label_signature') %></label>
+        <input type="text" name="signature" value="<%= profile.signature || '' %>" maxlength="80" placeholder="<%= t('profile_placeholder_signature') %>">
 
-        <label>个人简介</label>
-        <textarea name="bio" rows="4" maxlength="240" placeholder="喜欢的角色、题材、阅读时间，或想让同好了解你的内容。"><%= profile.bio || '' %></textarea>
+        <label><%= t('profile_label_bio') %></label>
+        <textarea name="bio" rows="4" maxlength="240" placeholder="<%= t('profile_placeholder_bio') %>"><%= profile.bio || '' %></textarea>
 
         <div class="form-grid">
           <div>
-            <label>偏好阅读方式</label>
+            <label><%= t('profile_label_reading_mode') %></label>
             <select name="readingMode">
-              <option value="">暂不选择</option>
-              <% Object.keys(readingModeLabels).forEach(function(mode) { %>
-                <option value="<%= mode %>" <%= profile.readingMode === mode ? 'selected' : '' %>><%= readingModeLabels[mode] %></option>
+              <option value=""><%= t('option_not_now') %></option>
+              <% Object.keys(L.readingMode).forEach(function(mode) { %>
+                <option value="<%= mode %>" <%= profile.readingMode === mode ? 'selected' : '' %>><%= L.readingMode[mode] %></option>
               <% }) %>
             </select>
           </div>
           <div>
-            <label>阅读目标</label>
-            <input type="text" name="readingGoal" value="<%= profile.readingGoal || '' %>" maxlength="40" placeholder="例如：每周读完 3 章">
+            <label><%= t('profile_label_reading_goal') %></label>
+            <input type="text" name="readingGoal" value="<%= profile.readingGoal || '' %>" maxlength="40" placeholder="<%= t('profile_placeholder_reading_goal') %>">
           </div>
         </div>
 
         <fieldset class="genre-fieldset">
-          <legend>偏好题材 <span style="font-size:12px;color:var(--muted);font-weight:normal">（最多选择 4 个）</span></legend>
+          <legend><%= t('profile_label_favorite_genres') %> <span style="font-size:12px;color:var(--muted);font-weight:normal"><%= t('max_n_choices', { n: 4 }) %></span></legend>
           <div class="genre-pills">
-            <% Object.keys(genreLabels).forEach(function(genre) { %>
+            <% Object.keys(L.genre).forEach(function(genre) { %>
               <label>
                 <input type="checkbox" name="favoriteGenres" value="<%= genre %>" <%= selectedGenres.includes(genre) ? 'checked' : '' %>>
-                <span><%= genreLabels[genre] %></span>
+                <span><%= L.genre[genre] %></span>
               </label>
             <% }) %>
           </div>
@@ -379,10 +366,12 @@
     var input = document.getElementById('invite-code-input');
     var feedback = document.querySelector('[data-copy-feedback]');
     if (!btn || !input) return;
+    var OK_MSG = '<%- t("copy_invite_success").replace(/'/g, "\\'") %>';
+    var FAIL_MSG = '<%- t("copy_invite_fail").replace(/'/g, "\\'") %>';
     btn.addEventListener('click', function () {
       var code = input.value || '';
       function done(ok) {
-        feedback.textContent = ok ? '已复制邀请码' : '复制失败，请手动选择';
+        feedback.textContent = ok ? OK_MSG : FAIL_MSG;
         feedback.classList.toggle('show', true);
       }
       if (navigator.clipboard && navigator.clipboard.writeText) {

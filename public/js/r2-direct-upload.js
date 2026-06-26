@@ -11,6 +11,8 @@
     return m ? decodeURIComponent(m[1]) : '';
   }
 
+  var __i18n = window.__i18n || { t: function (k) { return k; } };
+
   function presign(kind, file) {
     return fetch('/api/uploads/presign', {
       method: 'POST',
@@ -25,8 +27,8 @@
       xhr.open('PUT', url);
       xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
       xhr.upload.onprogress = function (e) { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
-      xhr.onload = function () { (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error('上传失败 HTTP ' + xhr.status)); };
-      xhr.onerror = function () { reject(new Error('网络错误')); };
+      xhr.onload = function () { (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error(__i18n.t('upload_fail_http', { code: xhr.status }))); };
+      xhr.onerror = function () { reject(new Error(__i18n.t('upload_net_error'))); };
       xhr.send(file);
     });
   }
@@ -52,17 +54,17 @@
             var files = Array.prototype.slice.call(input.files);
             for (var f = 0; f < files.length; f++) {
               var file = files[f];
-              setStatus('准备上传：' + file.name);
+              setStatus(__i18n.t('upload_preparing', { name: file.name }));
               var info = await presign(kind, file);
               if (!info.ok) throw new Error(info.error || '获取上传地址失败');
               if (!info.enabled) {
                 // R2 未启用 → 回退普通上传：放行所有原始 input，正常提交
-                setStatus('直传未启用，改用普通上传…');
+                setStatus(__i18n.t('upload_fallback'));
                 form.submit();
                 return;
               }
               await putToR2(info.uploadUrl, file, function (p) {
-                setStatus('上传中 ' + file.name + ' ' + Math.round(p * 100) + '%');
+                setStatus(__i18n.t('upload_progress', { pct: Math.round(p * 100) }));
               });
               var hidden = document.createElement('input');
               hidden.type = 'hidden';
@@ -72,10 +74,10 @@
             }
             input.disabled = true; // 大文件不再经过 Node
           }
-          setStatus('上传完成，正在保存…');
+          setStatus(__i18n.t('upload_done_saving'));
           form.submit();
         } catch (err) {
-          setStatus('上传失败：' + (err && err.message ? err.message : err));
+          setStatus(__i18n.t('upload_failed', { msg: (err && err.message ? err.message : String(err)) }));
           if (btn) btn.disabled = false;
         }
       })();

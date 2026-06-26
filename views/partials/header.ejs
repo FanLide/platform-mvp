@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <%
-    var _title    = (typeof pageTitle  !== 'undefined' && pageTitle)  ? pageTitle  : '物語ライブラリ';
-    var _desc     = (typeof metaDesc   !== 'undefined' && metaDesc)   ? metaDesc   : '小説・音声・動画をひとつで楽しもう。小说 · 有声故事 · 视频，一处收藏与阅读。';
+    var _title    = (typeof pageTitle  !== 'undefined' && pageTitle)  ? pageTitle  : t('site_name');
+    var _desc     = (typeof metaDesc   !== 'undefined' && metaDesc)   ? metaDesc   : t('meta_default_description');
     var _image    = (typeof ogImage    !== 'undefined' && ogImage)    ? ogImage    : '';
     var _url      = (typeof canonical  !== 'undefined' && canonical)  ? canonical  : '';
     var _type     = (typeof ogType     !== 'undefined' && ogType)     ? ogType     : 'website';
@@ -17,7 +17,7 @@
   <% if (_noindex) { %><meta name="robots" content="noindex,follow" /><% } %>
   <% if (_url) { %><link rel="canonical" href="<%= _url %>" /><% } %>
   <!-- Open Graph -->
-  <meta property="og:site_name" content="物語ライブラリ" />
+  <meta property="og:site_name" content="<%= t('site_name') %>" />
   <meta property="og:type"      content="<%= _type %>" />
   <meta property="og:title"     content="<%= _title %>" />
   <meta property="og:description" content="<%= _desc %>" />
@@ -33,11 +33,12 @@
   <% if (typeof useRichTextEditor !== 'undefined' && useRichTextEditor) { %>
     <link rel="stylesheet" href="/vendor/easymde/easymde.min.css" />
   <% } %>
+  <script>window.__I18N__ = <%- JSON.stringify(clientStrings()) %>; window.__LANG__ = "<%= lang %>";</script>
 </head>
 <body>
 <header class="nav">
   <div class="nav-in" style="min-height:58px">
-    <a class="logo" href="/" style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal">物語ライブラリ</a>
+    <a class="logo" href="/" style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal"><%= t('site_name') %></a>
     <nav class="nav-primary">
       <a class="link" href="/"><%= t('nav_works') %></a>
       <a class="link" href="/audiobooks"><%= t('nav_audiobooks') %></a>
@@ -68,13 +69,13 @@
       <a href="/setlang/ja" class="btn sm ghost" style="<%= lang==='ja'?'font-weight:700':'opacity:0.6' %>">日</a>
       <a href="/setlang/en" class="btn sm ghost" style="<%= lang==='en'?'font-weight:700':'opacity:0.6' %>">EN</a>
     </div>
-    <button class="nav-menu-btn" type="button" data-drawer-open aria-label="打开菜单">☰</button>
+    <button class="nav-menu-btn" type="button" data-drawer-open aria-label="<%= t('a11y_open_menu') %>">☰</button>
   </div>
   <div class="nav-drawer-backdrop" data-drawer-close></div>
   <aside class="nav-drawer" aria-hidden="true">
     <div class="nav-drawer-head">
-      <span>菜单</span>
-      <button class="btn sm ghost" type="button" data-drawer-close>关闭</button>
+      <span><%= t('nav_menu') %></span>
+      <button class="btn sm ghost" type="button" data-drawer-close><%= t('nav_close') %></button>
     </div>
     <a class="link" href="/"><%= t('nav_works') %></a>
     <a class="link" href="/audiobooks"><%= t('nav_audiobooks') %></a>

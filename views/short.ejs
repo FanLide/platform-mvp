@@ -10,13 +10,13 @@
       <h2 style="border:none"><%= t('login_required_title') %></h2>
       <a class="btn primary" href="/login?next=/short/<%= ch.id %>"><%= t('btn_login_read') %></a>
     <% } else if (access.reason === 'verify') { %>
-      <h2 style="border:none">✉ 请先验证邮箱</h2>
-      <p class="muted">验证邮箱后即可观看此视频。</p>
+      <h2 style="border:none"><%= t('verify_email_required_title') %></h2>
+      <p class="muted"><%= t('verify_email_required_text_video') %></p>
       <form method="post" action="/email-verification/resend" style="margin:0">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
         <input type="hidden" name="next" value="/short/<%= ch.id %>" />
         <input type="hidden" name="redirect" value="verify-email-sent" />
-        <button class="btn primary">重新发送验证邮件</button>
+        <button class="btn primary"><%= t('btn_resend_verification') %></button>
       </form>
     <% } else { %>
       <h2 style="border:none"><%= t('member_only_title') %></h2>
@@ -27,15 +27,15 @@
 <% } else { %>
   <div class="short-player">
     <video controls preload="metadata" playsinline data-progress data-variant="video" data-chapter="<%= ch.id %>" data-resume="<%= mediaProgress %>">
-      <source src="<%= ch.variants.videoUrl %>">您的浏览器不支持视频播放。
+      <source src="<%= ch.variants.videoUrl %>"><%= t('video_fallback_unsupported') %>
     </video>
   </div>
-  <p><a class="btn ghost" href="/chapter/<%= ch.id %>"><%= t('section_audiobooks') %></a></p>
+  <p><a class="btn ghost" href="/chapter/<%= ch.id %>"><%= t('open_chapter_for_video') %></a></p>
 <% } %>
 
 <div class="row" style="justify-content:space-between;margin-top:30px">
-  <% if (prev) { %><a class="btn sm" href="/short/<%= prev.id %>">← 上一个视频</a><% } else { %><span></span><% } %>
-  <% if (next) { %><a class="btn sm" href="/short/<%= next.id %>">下一个视频 →</a><% } else { %><span></span><% } %>
+  <% if (prev) { %><a class="btn sm" href="/short/<%= prev.id %>"><%= t('prev_short') %></a><% } else { %><span></span><% } %>
+  <% if (next) { %><a class="btn sm" href="/short/<%= next.id %>"><%= t('next_short') %></a><% } else { %><span></span><% } %>
 </div>
 
 <%- include('partials/footer') %>

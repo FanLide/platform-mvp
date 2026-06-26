@@ -12,35 +12,35 @@ function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charC
     </div>
   </div>
   <div style="flex:1;min-width:240px">
-    <div style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;"><%= work.type === 'video' ? '短剧' : '连载小说' %> · <%= chapters.length %> 章</div>
+    <div style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;"><%= t(work.type === 'video' ? 'work_type_video' : 'work_type_novel') %> · <%= t('chapters_count', { n: chapters.length }) %></div>
     <h1 style="margin-top:0;font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:42px;line-height:1.1;"><%= work.title %></h1>
     <div class="row">
       <span class="tag"><%= work.genre || t('uncategorized') %></span>
       <span class="stars">★ <%= rating.weighted %></span>
-      <span class="muted" style="font-size:13px">（<%= rating.count %> 人評価）</span>
-      <span class="muted" style="font-size:13px">关注 <%= workFollowerCount %></span>
+      <span class="muted" style="font-size:13px"><%= t('rating_count', { n: rating.count }) %></span>
+      <span class="muted" style="font-size:13px"><%= t('followers_count', { n: workFollowerCount }) %></span>
     </div>
     <% if (author) { %>
       <div class="work-author-strip">
         <div>
-          <div class="muted" style="font-size:12px">作者</div>
+          <div class="muted" style="font-size:12px"><%= t('label_author') %></div>
           <strong><%= author.authorProfile.displayName || author.name %></strong>
-          <span class="muted" style="font-size:13px"> · <%= authorFollowerCount %> 人关注</span>
+          <span class="muted" style="font-size:13px"><%= t('author_follower_count', { n: authorFollowerCount }) %></span>
         </div>
         <% if (currentUser && currentUser.id !== author.id) { %>
           <% if (isAuthorFollowed) { %>
             <form method="post" action="/authors/<%= author.id %>/follow/remove">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="btn sm ghost">已关注作者</button>
+              <button class="btn sm ghost"><%= t('btn_following_author') %></button>
             </form>
           <% } else { %>
             <form method="post" action="/authors/<%= author.id %>/follow">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="btn sm primary">关注作者</button>
+              <button class="btn sm primary"><%= t('btn_follow_author') %></button>
             </form>
           <% } %>
         <% } else if (!currentUser) { %>
-          <a class="btn sm ghost" href="/login?next=/work/<%= work.slug %>">登录后关注作者</a>
+          <a class="btn sm ghost" href="/login?next=/work/<%= work.slug %>"><%= t('btn_login_follow_author') %></a>
         <% } %>
       </div>
     <% } %>
@@ -48,9 +48,9 @@ function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charC
     <div class="row" style="flex-wrap:wrap;gap:8px">
       <% if (currentUser) { %>
         <% if (isWorkFollowed) { %>
-          <form method="post" action="/work/<%= work.id %>/follow/remove"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm ghost">已关注作品</button></form>
+          <form method="post" action="/work/<%= work.id %>/follow/remove"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm ghost"><%= t('btn_following_work') %></button></form>
         <% } else { %>
-          <form method="post" action="/work/<%= work.id %>/follow"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm primary">关注作品</button></form>
+          <form method="post" action="/work/<%= work.id %>/follow"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm primary"><%= t('btn_follow_work') %></button></form>
         <% } %>
         <% if (inLibrary) { %>
           <form method="post" action="/library/<%= work.id %>/remove"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn sm"><%= t('btn_in_library') %></button></form>
@@ -63,7 +63,7 @@ function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charC
           <a class="btn sm" href="/chapter/<%= chapters[0].id %>"><%= t('btn_start_reading') %></a>
         <% } %>
       <% } else { %>
-        <a class="btn sm primary" href="/login?next=/work/<%= work.slug %>">登录后关注</a>
+        <a class="btn sm primary" href="/login?next=/work/<%= work.slug %>"><%= t('btn_login_follow') %></a>
         <a class="btn sm" href="/login?next=/work/<%= work.slug %>"><%= t('btn_login_library') %></a>
         <% if (chapters.length > 0) { %><a class="btn sm" href="/chapter/<%= chapters[0].id %>"><%= t('btn_start_reading') %></a><% } %>
       <% } %>
@@ -71,7 +71,7 @@ function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charC
   </div>
 </div>
 
-<h2 style="font-family:Georgia,'Hiragino Mincho ProN',serif;"><%= t('section_audiobooks') %></h2>
+<h2 style="font-family:Georgia,'Hiragino Mincho ProN',serif;"><%= t('section_chapters') %></h2>
 <div class="chapter-list">
   <% chapters.filter(chapterHasAudioBook).forEach(function(c){ var a = canAccess(c, currentUser); %>
     <a href="/chapter/<%= c.id %>">
@@ -102,7 +102,7 @@ function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charC
       </span>
     </a>
   <% }) %>
-  <% if (chapters.filter(chapterHasShortVideo).length===0){ %><p class="muted">暂无短视频。</p><% } %>
+  <% if (chapters.filter(chapterHasShortVideo).length===0){ %><p class="muted"><%= t('no_shorts') %></p><% } %>
 </div>
 
 <h2 id="reviews" style="font-family:Georgia,'Hiragino Mincho ProN',serif;"><%= t('section_reviews') %></h2>

@@ -1,4 +1,4 @@
-<%- include('partials/header', { pageTitle: t('index_title') + ' · 物語ライブラリ' }) %>
+<%- include('partials/header', { pageTitle: t('index_title') + ' · ' + t('site_name') }) %>
 <%
 var _coverGrads = [
   'linear-gradient(145deg,#1E2A3A,#2D1A2D)',
@@ -26,7 +26,7 @@ var _heroCurrent = heroSlideTexts && heroSlideTexts[heroImageIndex] ? heroSlideT
 
   <div class="hero-inner hero-align-<%= heroText.align %>">
     <% if (heroText.showTitle) { %>
-      <div class="hero-eyebrow">本周精选</div>
+      <div class="hero-eyebrow"><%= t('hero_eyebrow') %></div>
       <h1 class="hero-title" data-hero-title><%= _heroCurrent.title || heroText.customTitle || t('index_title') %></h1>
     <% } %>
     <% if (heroText.showSubtitle) { %>
@@ -44,13 +44,13 @@ var _heroCurrent = heroSlideTexts && heroSlideTexts[heroImageIndex] ? heroSlideT
   <%# 指示点 + 箭头（多张图时才显示）%>
   <% if (heroImages && heroImages.length > 1) { %>
     <div class="hero-nav">
-      <button class="hero-arrow hero-prev" aria-label="上一张">&#8592;</button>
+      <button class="hero-arrow hero-prev" aria-label="<%= t('a11y_prev_slide') %>">&#8592;</button>
       <div class="hero-dots">
         <% heroImages.forEach(function(img, idx){ %>
-          <button class="hero-dot<%= idx === heroImageIndex ? ' active' : '' %>" data-idx="<%= idx %>" aria-label="第 <%= idx+1 %> 张"></button>
+          <button class="hero-dot<%= idx === heroImageIndex ? ' active' : '' %>" data-idx="<%= idx %>" aria-label="<%= t('a11y_slide_n', { n: idx+1 }) %>"></button>
         <% }) %>
       </div>
-      <button class="hero-arrow hero-next" aria-label="下一张">&#8594;</button>
+      <button class="hero-arrow hero-next" aria-label="<%= t('a11y_next_slide') %>">&#8594;</button>
     </div>
   <% } %>
 </div>
@@ -123,7 +123,7 @@ var _heroCurrent = heroSlideTexts && heroSlideTexts[heroImageIndex] ? heroSlideT
     </div>
     <% } %>
   </div>
-  <div style="text-align:center;margin-top:32px;color:var(--muted);font-size:14px;"><%= t('no_works') %><% if (currentUser && currentUser.role==='admin'){ %> · <a href="/admin" style="color:var(--gold)">後台 / 管理</a><% } %></div>
+  <div style="text-align:center;margin-top:32px;color:var(--muted);font-size:14px;"><%= t('no_works') %><% if (currentUser && currentUser.role==='admin'){ %> · <a href="/admin" style="color:var(--gold)"><%= t('nav_admin') %></a><% } %></div>
 <% } else { %>
 <div class="row" style="justify-content:space-between;align-items:center">
   <h2 style="font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:28px;border-left:3px solid var(--gold);padding-left:10px;"><%= t('section_audiobooks') %></h2>
@@ -134,7 +134,7 @@ var _heroCurrent = heroSlideTexts && heroSlideTexts[heroImageIndex] ? heroSlideT
     <a class="card" href="/work/<%= w.slug %>">
       <div class="cover" style="<% if(!w.cover){ %>background:<%- _coverGrad(w.slug) %>;<% } %>position:relative;">
         <% if (w.cover) { %><img src="<%= w.cover %>" alt=""><% } %>
-        <span style="position:absolute;top:10px;left:10px;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--gold);background:rgba(200,146,42,0.12);border:1px solid rgba(200,146,42,0.3);padding:3px 8px;border-radius:99px;">有声</span>
+        <span style="position:absolute;top:10px;left:10px;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--gold);background:rgba(200,146,42,0.12);border:1px solid rgba(200,146,42,0.3);padding:3px 8px;border-radius:99px;"><%= t('badge_audiobook') %></span>
       </div>
       <div class="body">
         <h3><%= w.title %></h3>
@@ -153,7 +153,7 @@ var _heroCurrent = heroSlideTexts && heroSlideTexts[heroImageIndex] ? heroSlideT
     <a class="card" href="/short/<%= item.ch.id %>">
       <div class="cover" style="aspect-ratio:9/16;<% if(!item.work.cover){ %>background:<%- _coverGrad(item.work.slug+'s') %>;<% } %>position:relative;">
         <% if (item.work.cover) { %><img src="<%= item.work.cover %>" alt=""><% } %>
-        <span style="position:absolute;top:10px;left:10px;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--gold);background:rgba(200,146,42,0.12);border:1px solid rgba(200,146,42,0.3);padding:3px 8px;border-radius:99px;">短剧</span>
+        <span style="position:absolute;top:10px;left:10px;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--gold);background:rgba(200,146,42,0.12);border:1px solid rgba(200,146,42,0.3);padding:3px 8px;border-radius:99px;"><%= t('badge_short_video') %></span>
       </div>
       <div class="body">
         <h3><%= item.ch.title %></h3>
@@ -161,7 +161,7 @@ var _heroCurrent = heroSlideTexts && heroSlideTexts[heroImageIndex] ? heroSlideT
       </div>
     </a>
   <% }) %>
-  <% if (!shorts.length) { %><div class="panel muted">暂无短视频。</div><% } %>
+  <% if (!shorts.length) { %><div class="panel muted"><%= t('no_shorts') %></div><% } %>
 </div>
 <% } %>
 
