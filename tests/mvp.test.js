@@ -748,6 +748,9 @@ describe('用户端专区与创作者入口', () => {
         name: 'Author Intent',
         password: 'author-pass-123',
         wantsAuthor: '1',
+        authorDisplayName: 'Test Pen Name',
+        authorBio: 'This is my short bio.',
+        authorSampleUrl: 'https://example.com/sample',
         authorType: 'both',
         genres: ['history', 'sci-fi'],
         ageRange: '25-34',
@@ -758,11 +761,19 @@ describe('用户端专区与创作者入口', () => {
 
     const data = require('../lib/db').read();
     const user = data.users.find((u) => u.email === email);
-    assert.equal(user.authorProfile.status, 'draft');
-    assert.equal(user.authorProfile.displayName, '');
+    assert.equal(user.authorProfile.status, 'pending');
+    assert.equal(user.authorProfile.displayName, 'Test Pen Name');
+    assert.equal(user.authorProfile.bio, 'This is my short bio.');
+    assert.equal(user.authorProfile.sampleUrl, 'https://example.com/sample');
     assert.equal(user.authorProfile.authorType, 'both');
     assert.deepEqual(user.authorProfile.genres, ['history', 'sci-fi']);
     assert.equal(user.authorProfile.ageRange, '25-34');
+
+    const appItem = data.authorApplications.find((a) => a.userId === user.id);
+    assert.ok(appItem);
+    assert.equal(appItem.status, 'pending');
+    assert.equal(appItem.displayName, 'Test Pen Name');
+    assert.equal(appItem.bio, 'This is my short bio.');
   });
 
   it('登录用户可提交作者申请', async () => {

@@ -4,6 +4,9 @@
   const currentAuthorType = typeof authorType !== 'undefined' ? authorType : '';
   const currentAgeRange = typeof ageRange !== 'undefined' ? ageRange : '';
   const currentGenres = (typeof selectedGenres !== 'undefined' && Array.isArray(selectedGenres)) ? selectedGenres : [];
+  const currentDisplayName = typeof authorDisplayName !== 'undefined' ? authorDisplayName : '';
+  const currentBio = typeof authorBio !== 'undefined' ? authorBio : '';
+  const currentSampleUrl = typeof authorSampleUrl !== 'undefined' ? authorSampleUrl : '';
 %>
 <form class="form" method="post" action="/register">
   <h1><%= t('page_register') %></h1>
@@ -26,6 +29,9 @@
     </label>
 
     <div class="register-author-details">
+      <label><%= t('apply_label_display_name') %></label>
+      <input name="authorDisplayName" type="text" value="<%= currentDisplayName %>" placeholder="输入公开笔名">
+
       <label><%= t('label_author_type') %></label>
       <select name="authorType">
         <option value=""><%= t('option_not_now') %></option>
@@ -46,6 +52,13 @@
           <option value="<%= k %>" <%= currentAgeRange === k ? 'selected' : '' %>><%= L.age[k] %></option>
         <% }) %>
       </select>
+
+      <label><%= t('apply_label_bio') %></label>
+      <textarea name="authorBio" placeholder="<%= t('apply_placeholder_bio') %>" style="min-height:80px;resize:vertical"><%= currentBio %></textarea>
+
+      <label><%= t('apply_label_sample') %></label>
+      <input name="authorSampleUrl" type="url" value="<%= currentSampleUrl %>" placeholder="<%= t('apply_placeholder_sample') %>">
+
       <p class="muted"><%= t('reg_wants_author_note') %></p>
     </div>
   </section>

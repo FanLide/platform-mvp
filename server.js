@@ -607,20 +607,22 @@ app.get('/', (req, res) => {
 
 app.get('/audiobooks', (req, res) => {
   const audiobooks = publicWorks().filter((w) => workHasAudioBook(w.id));
+  const lang = res.locals.lang;
   res.render('audiobooks', {
     works: audiobooks,
-    pageTitle: '有声书区 · 物語ライブラリ',
-    metaDesc: '文字阅读与有声播放一体的作品专区。',
+    pageTitle: i18n.t(lang, 'section_audiobooks') + ' · ' + i18n.t(lang, 'site_name'),
+    metaDesc: i18n.t(lang, 'page_audiobooks_intro'),
     canonical: BASE_URL + '/audiobooks',
   });
 });
 
 app.get('/shorts', (req, res) => {
   const shorts = shortVideoItems();
+  const lang = res.locals.lang;
   res.render('shorts', {
     shorts,
-    pageTitle: '短视频区 · 物語ライブラリ',
-    metaDesc: '作品对应短视频集中观看。',
+    pageTitle: i18n.t(lang, 'section_shorts') + ' · ' + i18n.t(lang, 'site_name'),
+    metaDesc: i18n.t(lang, 'page_shorts_intro'),
     canonical: BASE_URL + '/shorts',
   });
 });
@@ -762,6 +764,9 @@ app.get('/register', (req, res) => res.render('register', {
   next: req.query.next || '/',
   inviteCode: req.query.invite || req.query.inviteCode || '',
   selectedGenres: [],
+  authorDisplayName: '',
+  authorBio: '',
+  authorSampleUrl: '',
   authorTypes: AUTHOR_TYPES,
   authorGenres: AUTHOR_GENRES,
   ageRanges: AGE_RANGES,
@@ -772,6 +777,9 @@ app.post('/register', csrf.protect, (req, res) => {
   const nextUrl = safeLocalPath(req.body.next || '/', '/');
   const d = db.read();
   const wantsAuthor = req.body.wantsAuthor === '1';
+  const authorDisplayName = wantsAuthor ? (req.body.authorDisplayName || '').trim() : '';
+  const authorBio = wantsAuthor ? (req.body.authorBio || '').trim() : '';
+  const authorSampleUrl = wantsAuthor ? (req.body.authorSampleUrl || '').trim() : '';
   const authorType = wantsAuthor ? normalizeAuthorType(req.body.authorType) : '';
   const authorGenres = wantsAuthor ? normalizeGenres(req.body.genres) : [];
   const ageRange = wantsAuthor ? normalizeAgeRange(req.body.ageRange) : '';
@@ -782,6 +790,9 @@ app.post('/register', csrf.protect, (req, res) => {
     authorType,
     selectedGenres: authorGenres,
     ageRange,
+    authorDisplayName,
+    authorBio,
+    authorSampleUrl,
     authorTypes: AUTHOR_TYPES,
     authorGenres: AUTHOR_GENRES,
     ageRanges: AGE_RANGES,
@@ -789,6 +800,13 @@ app.post('/register', csrf.protect, (req, res) => {
   };
   if (!email || !password) return res.render('register', { ...registerView, error: res.locals.t('err_required_fields') });
   if (d.users.some((u) => u.email === email)) return res.render('register', { ...registerView, error: res.locals.t('err_email_taken') });
+  
+  if (wantsAuthor) {
+    if (!authorDisplayName || !authorBio || !authorType || !authorGenres.length || !ageRange) {
+      return res.render('register', { ...registerView, error: res.locals.t('err_author_fields_required') });
+    }
+  }
+
   const inviter = (req.body.inviteCode || '').trim()
     ? d.users.find((u) => (u.inviteCode || '').toLowerCase() === String(req.body.inviteCode).trim().toLowerCase())
     : null;
@@ -817,15 +835,41 @@ app.post('/register', csrf.protect, (req, res) => {
       readingGoal: '',
     },
     authorProfile: {
-      status: wantsAuthor ? 'draft' : 'none',
+      status: wantsAuthor ? 'pending' : 'none',
       authorType,
       genres: authorGenres,
       ageRange,
+      displayName: authorDisplayName,
+      bio: authorBio,
+      sampleUrl: authorSampleUrl,
     },
     createdAt: Date.now()
   };
   ensureInviteCode(d, user);
   d.users.push(user);
+
+  if (wantsAuthor) {
+    const appItem = {
+      id: db.id(),
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      displayName: authorDisplayName,
+      authorType,
+      genres: authorGenres,
+      ageRange,
+      bio: authorBio,
+      sampleUrl: authorSampleUrl,
+      status: 'pending',
+      editHistory: [Date.now()],
+      editLockedUntil: null,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    if (!d.authorApplications) d.authorApplications = [];
+    d.authorApplications.unshift(appItem);
+  }
+
   sendEmailVerification(d, user);
   db.write(d);
   csrf.refresh(res);
