@@ -539,6 +539,36 @@ describe('用户端专区与创作者入口', () => {
     assert.equal(invited.invitedByCode, inviterUser.inviteCode);
   });
 
+  it('登录用户可更新读者资料字段', async () => {
+    const s = await freshAgent();
+    const r0 = await s.agent.get('/profile');
+    const csrf = cookieVal(r0, 'csrf') || s.csrf;
+    const res = await s.agent.post('/profile/details').type('form')
+      .send({
+        name: 'Reader Name',
+        handle: '@reader-handle',
+        signature: '今晚读完下一章',
+        bio: '偏好历史、悬疑和有声阅读。',
+        avatarTone: 'green',
+        bannerTone: 'night',
+        favoriteGenres: ['history', 'mystery'],
+        readingMode: 'audio',
+        readingGoal: '每周 3 章',
+        _csrf: csrf
+      });
+    assert.equal(res.status, 302);
+
+    const data = require('../lib/db').read();
+    const user = data.users.find((u) => u.email === s.email);
+    assert.equal(user.name, 'Reader Name');
+    assert.equal(user.profile.handle, 'reader-handle');
+    assert.equal(user.profile.signature, '今晚读完下一章');
+    assert.deepEqual(user.profile.favoriteGenres, ['history', 'mystery']);
+    assert.equal(user.profile.readingMode, 'audio');
+    assert.equal(user.profile.avatarTone, 'green');
+    assert.equal(user.profile.bannerTone, 'night');
+  });
+
   it('注册时可保存作者意向、题材和年龄段', async () => {
     const r0 = await request(app).get('/register');
     const csrf = cookieVal(r0, 'csrf');

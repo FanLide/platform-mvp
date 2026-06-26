@@ -1,7 +1,42 @@
 <%- include('partials/header', { pageTitle: t('page_profile') + ' · 物語ライブラリ', noindex: true }) %>
 
-<h1 style="margin-bottom:4px"><%= t('page_profile') %></h1>
-<p class="muted" style="font-size:13px;margin-bottom:0"><%= currentUser.email %></p>
+<%
+  const profile = (fullUser && fullUser.profile) || {};
+  const displayName = currentUser.name || currentUser.email.split('@')[0];
+  const avatarTone = profile.avatarTone || 'gold';
+  const bannerTone = profile.bannerTone || 'library';
+  const signature = profile.signature || '把下一章留给今晚。';
+  const genreLabels = {
+    fantasy: '奇幻',
+    romance: '恋爱',
+    history: '历史',
+    'sci-fi': '科幻',
+    mystery: '悬疑',
+    'slice-of-life': '日常'
+  };
+  const readingModeLabels = { text: '文字阅读', audio: '有声收听', video: '短剧/视频', mixed: '都喜欢' };
+  const selectedGenres = Array.isArray(profile.favoriteGenres) ? profile.favoriteGenres : [];
+  const bannerLabels = { library: '藏书馆', night: '夜读', sakura: '樱花', paper: '手稿' };
+%>
+
+<section class="profile-cover-card">
+  <div class="profile-cover <%= bannerTone %>">
+    <div class="profile-cover-grain"></div>
+  </div>
+  <div class="profile-hero">
+    <div class="profile-avatar <%= avatarTone %>"><%= displayName.slice(0, 1).toUpperCase() %></div>
+    <div class="profile-hero-copy">
+      <p class="profile-kicker">Reader Profile</p>
+      <h1><%= displayName %></h1>
+      <p class="profile-signature"><%= signature %></p>
+      <div class="profile-meta-row">
+        <span><%= currentUser.email %></span>
+        <% if (profile.handle) { %><span>@<%= profile.handle %></span><% } %>
+        <% if (fullUser && fullUser.member) { %><span>会员读者</span><% } else { %><span>普通读者</span><% } %>
+      </div>
+    </div>
+  </div>
+</section>
 
 <% if (msg) { %>
   <p style="color:var(--ok);font-size:14px;margin-top:12px"><%= t(msg) %></p>
@@ -12,24 +47,16 @@
 
 <div class="profile-layout">
 
-  <!-- ── 左侧状态栏 ── -->
   <div class="profile-sidebar">
 
-    <!-- 邮箱验证 -->
-    <div class="panel">
-      <h2 style="font-size:14px;margin-top:0;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em">邮箱验证</h2>
+    <div class="panel profile-mini-card">
+      <h2>账号状态</h2>
       <% if (fullUser && fullUser.emailVerified) { %>
-        <div class="row" style="gap:8px;margin-bottom:4px">
-          <span style="width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none"></span>
-          <span style="font-size:14px;color:var(--ok)">已验证</span>
-        </div>
-        <p class="muted" style="font-size:12px;margin:0"><%= currentUser.email %></p>
+        <div class="status-line ok"><span></span>邮箱已验证</div>
+        <p class="muted"><%= currentUser.email %></p>
       <% } else { %>
-        <div class="row" style="gap:8px;margin-bottom:8px">
-          <span style="width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none"></span>
-          <span style="font-size:14px;color:var(--warn)">未验证</span>
-        </div>
-        <p class="muted" style="font-size:12px;margin-bottom:12px">验证后可访问登录专属内容</p>
+        <div class="status-line warn"><span></span>邮箱未验证</div>
+        <p class="muted">验证后可访问登录专属内容</p>
         <form method="post" action="/email-verification/resend">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <button class="btn primary sm" style="width:100%">重新发送验证邮件</button>
@@ -37,32 +64,47 @@
       <% } %>
     </div>
 
-    <!-- 邀请码 -->
-    <div class="panel">
-      <h2 style="font-size:14px;margin-top:0;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em"><%= t('invite_code') %></h2>
-      <p class="muted" style="font-size:12px;margin-bottom:8px"><%= t('invite_code_hint') %></p>
-      <input value="<%= fullUser && fullUser.inviteCode ? fullUser.inviteCode : '' %>" readonly onclick="this.select()"
-        style="width:100%;padding:8px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--gold);font-family:monospace;font-size:14px;cursor:pointer;letter-spacing:0.05em">
+    <div class="panel profile-mini-card">
+      <h2><%= t('invite_code') %></h2>
+      <p class="muted"><%= t('invite_code_hint') %></p>
+      <div class="invite-copy-box">
+        <input id="invite-code-input" value="<%= fullUser && fullUser.inviteCode ? fullUser.inviteCode : '' %>" readonly onclick="this.select()">
+        <button class="icon-btn" type="button" data-copy-invite aria-label="复制邀请码" title="复制邀请码">
+          <span aria-hidden="true">⧉</span>
+        </button>
+      </div>
+      <p class="copy-feedback" data-copy-feedback aria-live="polite"></p>
     </div>
 
-    <!-- 作者申请 -->
-    <div class="panel">
-      <h2 style="font-size:14px;margin-top:0;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em"><%= t('creator_apply') %></h2>
+    <details class="panel profile-mini-card password-details">
+      <summary><span><%= t('profile_section_password') %></span><span aria-hidden="true">›</span></summary>
+      <form method="post" action="/profile/password">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <label><%= t('label_current_password') %></label>
+        <input type="password" name="currentPassword" required autocomplete="current-password">
+        <label><%= t('label_new_password') %></label>
+        <input type="password" name="newPassword" required minlength="8" autocomplete="new-password">
+        <button class="btn primary sm" type="submit"><%= t('btn_save') %></button>
+      </form>
+    </details>
+
+    <div class="panel profile-mini-card">
+      <h2><%= t('creator_apply') %></h2>
       <% if (authorApplication) { %>
         <div class="row" style="gap:8px;margin-bottom:8px">
           <span class="tag"><%= authorApplication.status %></span>
         </div>
-        <p class="muted" style="font-size:12px;margin-bottom:4px">类型：<%= ({ novel:'小说作者', video:'视频作者', both:'小说+视频' })[authorApplication.authorType] || '未填写' %></p>
-        <p class="muted" style="font-size:12px;margin-bottom:12px">题材：<%= (authorApplication.genres || []).map(function(g){ return ({ fantasy:'奇幻', romance:'恋爱', history:'历史', 'sci-fi':'科幻', mystery:'悬疑', horror:'恐怖', 'slice-of-life':'日常', business:'商业', education:'知识/教育', other:'其他' })[g] || g }).join('、') || '未填写' %></p>
+        <p class="muted">类型：<%= ({ novel:'小说作者', video:'视频作者', both:'小说+视频' })[authorApplication.authorType] || '未填写' %></p>
+        <p class="muted">题材：<%= (authorApplication.genres || []).map(function(g){ return genreLabels[g] || ({ horror:'恐怖', business:'商业', education:'知识/教育', other:'其他' })[g] || g }).join('、') || '未填写' %></p>
         <% if (authorApplication.status === 'approved') { %>
           <a class="btn primary sm" href="/author" style="display:block;text-align:center;margin-bottom:8px">进入作者工作台</a>
         <% } %>
         <a class="btn ghost sm" href="/creator/apply" style="display:block;text-align:center">更新申请</a>
       <% } else { %>
         <% if (fullUser && fullUser.authorProfile && fullUser.authorProfile.status === 'draft') { %>
-          <p class="muted" style="font-size:12px;margin-bottom:10px">已保存注册时选择的作者意向，可继续提交完整申请。</p>
+          <p class="muted">已保存注册时选择的作者意向，可继续提交完整申请。</p>
         <% } else { %>
-          <p class="muted" style="font-size:12px;margin-bottom:10px">申请通过后可上传书籍、有声或短视频内容。</p>
+          <p class="muted">申请通过后可上传书籍、有声或短视频内容。</p>
         <% } %>
         <a class="btn primary sm" href="/creator/apply" style="display:block;text-align:center"><%= t('creator_apply') %></a>
       <% } %>
@@ -70,45 +112,165 @@
 
   </div>
 
-  <!-- ── 右侧表单区 ── -->
   <div class="profile-main">
 
-    <!-- 修改昵称 -->
-    <div class="panel">
-      <h2 style="margin-top:0;font-size:16px"><%= t('profile_section_info') %></h2>
-      <form method="post" action="/profile/name">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px"><%= t('label_new_name') %></label>
-        <div class="row" style="gap:12px;flex-wrap:nowrap">
-          <input type="text" name="name" value="<%= currentUser.name %>" required maxlength="60"
-            style="flex:1;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)">
-          <button class="btn primary" type="submit" style="flex:none"><%= t('btn_save') %></button>
+    <div class="panel profile-edit-panel">
+      <div class="section-head">
+        <div>
+          <p class="profile-kicker">Public Identity</p>
+          <h2><%= t('profile_section_info') %></h2>
         </div>
+        <button class="btn primary" form="profile-details-form" type="submit"><%= t('btn_save') %></button>
+      </div>
+
+      <form id="profile-details-form" method="post" action="/profile/details">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+        <div class="banner-picker">
+          <span>顶部 Banner</span>
+          <% Object.keys(bannerLabels).forEach(function(tone) { %>
+            <label class="banner-choice <%= tone %>">
+              <input type="radio" name="bannerTone" value="<%= tone %>" <%= bannerTone === tone ? 'checked' : '' %>>
+              <span><%= bannerLabels[tone] %></span>
+            </label>
+          <% }) %>
+        </div>
+
+        <div class="avatar-picker">
+          <span>头像色调</span>
+          <% ['gold', 'rose', 'green', 'ink'].forEach(function(tone) { %>
+            <label class="tone-choice <%= tone %>">
+              <input type="radio" name="avatarTone" value="<%= tone %>" <%= avatarTone === tone ? 'checked' : '' %>>
+              <span></span>
+            </label>
+          <% }) %>
+        </div>
+
+        <div class="form-grid">
+          <div>
+            <label><%= t('label_new_name') %></label>
+            <div class="name-editor" data-name-editor>
+              <input type="hidden" name="name" value="<%= displayName %>" data-name-hidden>
+              <div class="name-view" data-name-view>
+                <span><%= displayName %></span>
+                <button class="btn sm ghost" type="button" data-name-edit>修改</button>
+              </div>
+              <div class="name-field" data-name-field hidden>
+                <input type="text" value="<%= displayName %>" maxlength="60" data-name-input>
+                <button class="btn sm ghost" type="button" data-name-cancel>取消</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <label>用户名</label>
+            <div class="handle-input"><span>@</span><input type="text" name="handle" value="<%= profile.handle || '' %>" maxlength="32" placeholder="reader-name"></div>
+          </div>
+        </div>
+
+        <label>签名</label>
+        <input type="text" name="signature" value="<%= profile.signature || '' %>" maxlength="80" placeholder="一句话介绍你的阅读口味">
+
+        <label>个人简介</label>
+        <textarea name="bio" rows="4" maxlength="240" placeholder="喜欢的角色、题材、阅读时间，或想让同好了解你的内容。"><%= profile.bio || '' %></textarea>
+
+        <div class="form-grid">
+          <div>
+            <label>偏好阅读方式</label>
+            <select name="readingMode">
+              <option value="">暂不选择</option>
+              <% Object.keys(readingModeLabels).forEach(function(mode) { %>
+                <option value="<%= mode %>" <%= profile.readingMode === mode ? 'selected' : '' %>><%= readingModeLabels[mode] %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div>
+            <label>阅读目标</label>
+            <input type="text" name="readingGoal" value="<%= profile.readingGoal || '' %>" maxlength="40" placeholder="例如：每周读完 3 章">
+          </div>
+        </div>
+
+        <fieldset class="genre-fieldset">
+          <legend>偏好题材</legend>
+          <div class="genre-pills">
+            <% Object.keys(genreLabels).forEach(function(genre) { %>
+              <label>
+                <input type="checkbox" name="favoriteGenres" value="<%= genre %>" <%= selectedGenres.includes(genre) ? 'checked' : '' %>>
+                <span><%= genreLabels[genre] %></span>
+              </label>
+            <% }) %>
+          </div>
+        </fieldset>
       </form>
     </div>
 
-    <!-- 修改密码 -->
-    <div class="panel">
-      <h2 style="margin-top:0;font-size:16px"><%= t('profile_section_password') %></h2>
-      <form method="post" action="/profile/password">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <div class="form-row-2">
-          <div>
-            <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px"><%= t('label_current_password') %></label>
-            <input type="password" name="currentPassword" required autocomplete="current-password"
-              style="width:100%;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)">
-          </div>
-          <div>
-            <label style="display:block;font-size:13px;color:var(--muted);margin-bottom:6px"><%= t('label_new_password') %></label>
-            <input type="password" name="newPassword" required minlength="8" autocomplete="new-password"
-              style="width:100%;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text)">
-          </div>
-        </div>
-        <p style="margin-top:16px"><button class="btn primary" type="submit"><%= t('btn_save') %></button></p>
-      </form>
+    <div class="profile-preview-grid">
+      <div class="panel profile-note-card">
+        <h2>读者名片</h2>
+        <p><%= profile.bio || '补充简介后，其他读者能更快了解你的阅读口味。' %></p>
+      </div>
+      <div class="panel profile-note-card">
+        <h2>小说站建议补充</h2>
+        <p>头像、用户名、签名、简介、偏好题材、常用阅读方式、阅读目标，已经覆盖读者互动和后续推荐需要。</p>
+      </div>
     </div>
 
   </div>
 </div>
+
+<script>
+  (function () {
+    var btn = document.querySelector('[data-copy-invite]');
+    var input = document.getElementById('invite-code-input');
+    var feedback = document.querySelector('[data-copy-feedback]');
+    if (!btn || !input) return;
+    btn.addEventListener('click', function () {
+      var code = input.value || '';
+      function done(ok) {
+        feedback.textContent = ok ? '已复制邀请码' : '复制失败，请手动选择';
+        feedback.classList.toggle('show', true);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(function () { done(true); }).catch(function () {
+          input.select();
+          done(false);
+        });
+        return;
+      }
+      input.select();
+      try { done(document.execCommand('copy')); } catch (_) { done(false); }
+    });
+  })();
+
+  (function () {
+    var editor = document.querySelector('[data-name-editor]');
+    var form = document.getElementById('profile-details-form');
+    if (!editor || !form) return;
+    var hidden = editor.querySelector('[data-name-hidden]');
+    var view = editor.querySelector('[data-name-view]');
+    var viewText = view ? view.querySelector('span') : null;
+    var field = editor.querySelector('[data-name-field]');
+    var input = editor.querySelector('[data-name-input]');
+    var edit = editor.querySelector('[data-name-edit]');
+    var cancel = editor.querySelector('[data-name-cancel]');
+
+    function setEditing(on) {
+      if (!view || !field || !input) return;
+      view.hidden = on;
+      field.hidden = !on;
+      if (on) {
+        input.value = hidden.value;
+        input.focus();
+        input.select();
+      }
+    }
+
+    edit && edit.addEventListener('click', function () { setEditing(true); });
+    cancel && cancel.addEventListener('click', function () { setEditing(false); });
+    form.addEventListener('submit', function () {
+      if (field && !field.hidden && input) hidden.value = input.value.trim();
+      if (viewText) viewText.textContent = hidden.value;
+    });
+  })();
+</script>
 
 <%- include('partials/footer') %>

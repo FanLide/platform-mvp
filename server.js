@@ -670,6 +670,10 @@ app.post('/register', csrf.protect, (req, res) => {
   const registerView = {
     next: nextUrl,
     inviteCode: req.body.inviteCode || '',
+    wantsAuthor,
+    authorType,
+    selectedGenres: authorGenres,
+    ageRange,
     authorTypes: AUTHOR_TYPES,
     authorGenres: AUTHOR_GENRES,
     ageRanges: AGE_RANGES,
@@ -690,6 +694,16 @@ app.post('/register', csrf.protect, (req, res) => {
     inviteCode: '',
     invitedByUserId: inviter ? inviter.id : '',
     invitedByCode: inviter ? inviter.inviteCode : '',
+    profile: {
+      handle: '',
+      signature: '',
+      bio: '',
+      avatarTone: 'gold',
+      bannerTone: 'library',
+      favoriteGenres: [],
+      readingMode: '',
+      readingGoal: '',
+    },
     authorProfile: {
       status: wantsAuthor ? 'draft' : 'none',
       authorType,
@@ -864,6 +878,41 @@ app.post('/profile/name', auth.requireLogin, csrf.protect, (req, res) => {
   if (u) { u.name = newName; db.write(d); }
   // 重新签发 session（JWT 包含 name 字段）
   auth.setSession(res, { ...u });
+  res.redirect('/profile?msg=profile_name_updated');
+});
+
+app.post('/profile/details', auth.requireLogin, csrf.protect, (req, res) => {
+  const name = (req.body.name || '').trim();
+  if (!name) return res.redirect('/profile?error=err_required_fields');
+  const handle = String(req.body.handle || '').trim().replace(/^@+/, '').slice(0, 32);
+  const signature = String(req.body.signature || '').trim().slice(0, 80);
+  const bio = String(req.body.bio || '').trim().slice(0, 240);
+  const avatarTone = ['gold', 'rose', 'green', 'ink'].includes(req.body.avatarTone) ? req.body.avatarTone : 'gold';
+  const bannerTone = ['library', 'night', 'sakura', 'paper'].includes(req.body.bannerTone) ? req.body.bannerTone : 'library';
+  const favoriteGenres = Array.isArray(req.body.favoriteGenres)
+    ? req.body.favoriteGenres
+    : (req.body.favoriteGenres ? [req.body.favoriteGenres] : []);
+  const allowedGenres = ['fantasy', 'romance', 'history', 'sci-fi', 'mystery', 'slice-of-life'];
+  const readingMode = ['text', 'audio', 'video', 'mixed'].includes(req.body.readingMode) ? req.body.readingMode : '';
+  const readingGoal = String(req.body.readingGoal || '').trim().slice(0, 40);
+  const d = db.read();
+  const u = d.users.find((x) => x.id === req.user.id);
+  if (u) {
+    u.name = name;
+    u.profile = {
+      ...(u.profile || {}),
+      handle,
+      signature,
+      bio,
+      avatarTone,
+      bannerTone,
+      favoriteGenres: favoriteGenres.filter((g) => allowedGenres.includes(g)).slice(0, 4),
+      readingMode,
+      readingGoal,
+    };
+    db.write(d);
+    auth.setSession(res, { ...u });
+  }
   res.redirect('/profile?msg=profile_name_updated');
 });
 
