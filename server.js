@@ -1246,17 +1246,23 @@ app.get('/history', auth.requireVerified, (req, res) => {
 });
 app.post('/library/:workId', auth.requireLogin, csrf.protect, (req, res) => {
   const d = db.read();
+  const work = d.works.find((w) => w.id === req.params.workId);
+  if (!isPublicWork(work)) return res.redirect(safeLocalPath(req.get('Referrer'), '/'));
+  const fallback = '/work/' + work.slug;
   if (!d.library.some((l) => l.userId === req.user.id && l.workId === req.params.workId)) {
     d.library.push({ userId: req.user.id, workId: req.params.workId, createdAt: Date.now() });
     db.write(d);
   }
-  res.redirect(req.get('Referrer') || '/');
+  res.redirect(safeLocalPath(req.get('Referrer'), fallback));
 });
 app.post('/library/:workId/remove', auth.requireLogin, csrf.protect, (req, res) => {
   const d = db.read();
+  const work = d.works.find((w) => w.id === req.params.workId);
+  const fallback = work && work.slug ? '/work/' + work.slug : '/library';
+  const before = d.library.length;
   d.library = d.library.filter((l) => !(l.userId === req.user.id && l.workId === req.params.workId));
-  db.write(d);
-  res.redirect(req.get('Referrer') || '/');
+  if (d.library.length !== before) db.write(d);
+  res.redirect(safeLocalPath(req.get('Referrer'), fallback));
 });
 
 app.post('/work/:id/follow', auth.requireLogin, csrf.protect, (req, res) => {
@@ -1269,16 +1275,19 @@ app.post('/work/:id/follow', auth.requireLogin, csrf.protect, (req, res) => {
     logAudit(d, req, 'work.follow', 'work', work.id, work.title, '');
     db.write(d);
   }
-  res.redirect(req.get('Referrer') || '/work/' + work.slug);
+  res.redirect(safeLocalPath(req.get('Referrer'), '/work/' + work.slug));
 });
 function removeWorkFollow(req, res) {
   const d = db.read();
   const work = d.works.find((w) => w.id === req.params.id);
   if (!work) return res.status(404).send('作品不存在');
+  const before = (d.workFollows || []).length;
   d.workFollows = (d.workFollows || []).filter((f) => !(f.userId === req.user.id && f.workId === work.id));
-  logAudit(d, req, 'work.unfollow', 'work', work.id, work.title, '');
-  db.write(d);
-  res.redirect(req.get('Referrer') || '/work/' + work.slug);
+  if (d.workFollows.length !== before) {
+    logAudit(d, req, 'work.unfollow', 'work', work.id, work.title, '');
+    db.write(d);
+  }
+  res.redirect(safeLocalPath(req.get('Referrer'), '/work/' + work.slug));
 }
 app.post('/work/:id/follow/remove', auth.requireLogin, csrf.protect, removeWorkFollow);
 app.post('/work/:id/unfollow', auth.requireLogin, csrf.protect, removeWorkFollow);
@@ -1286,23 +1295,26 @@ app.post('/authors/:id/follow', auth.requireLogin, csrf.protect, (req, res) => {
   const d = db.read();
   const author = d.users.find((u) => u.id === req.params.id && u.authorProfile && u.authorProfile.status === 'approved');
   if (!author) return res.status(404).send('作者不存在');
-  if (author.id === req.user.id) return res.redirect(req.get('Referrer') || '/profile');
+  if (author.id === req.user.id) return res.redirect(safeLocalPath(req.get('Referrer'), '/profile'));
   d.authorFollows = d.authorFollows || [];
   if (!d.authorFollows.some((f) => f.userId === req.user.id && f.authorId === author.id)) {
     d.authorFollows.push({ userId: req.user.id, authorId: author.id, createdAt: Date.now() });
     logAudit(d, req, 'author.follow', 'user', author.id, author.email, '');
     db.write(d);
   }
-  res.redirect(req.get('Referrer') || '/profile');
+  res.redirect(safeLocalPath(req.get('Referrer'), '/profile'));
 });
 function removeAuthorFollow(req, res) {
   const d = db.read();
   const author = d.users.find((u) => u.id === req.params.id);
   if (!author) return res.status(404).send('作者不存在');
+  const before = (d.authorFollows || []).length;
   d.authorFollows = (d.authorFollows || []).filter((f) => !(f.userId === req.user.id && f.authorId === author.id));
-  logAudit(d, req, 'author.unfollow', 'user', author.id, author.email, '');
-  db.write(d);
-  res.redirect(req.get('Referrer') || '/profile');
+  if (d.authorFollows.length !== before) {
+    logAudit(d, req, 'author.unfollow', 'user', author.id, author.email, '');
+    db.write(d);
+  }
+  res.redirect(safeLocalPath(req.get('Referrer'), '/profile'));
 }
 app.post('/authors/:id/follow/remove', auth.requireLogin, csrf.protect, removeAuthorFollow);
 app.post('/authors/:id/unfollow', auth.requireLogin, csrf.protect, removeAuthorFollow);

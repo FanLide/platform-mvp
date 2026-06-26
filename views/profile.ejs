@@ -297,7 +297,7 @@
         </div>
 
         <fieldset class="genre-fieldset">
-          <legend>偏好题材</legend>
+          <legend>偏好题材 <span style="font-size:12px;color:var(--muted);font-weight:normal">（最多选择 4 个）</span></legend>
           <div class="genre-pills">
             <% Object.keys(genreLabels).forEach(function(genre) { %>
               <label>
@@ -366,6 +366,19 @@
     form.addEventListener('submit', function () {
       if (field && !field.hidden && input) hidden.value = input.value.trim();
       if (viewText) viewText.textContent = hidden.value;
+    });
+  })();
+
+  (function () {
+    var boxes = document.querySelectorAll('input[name="favoriteGenres"]');
+    var MAX = 4;
+    boxes.forEach(function (b) {
+      b.addEventListener('change', function () {
+        var checked = document.querySelectorAll('input[name="favoriteGenres"]:checked');
+        if (checked.length > MAX) {
+          b.checked = false;
+        }
+      });
     });
   })();
 </script>
