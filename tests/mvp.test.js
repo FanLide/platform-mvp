@@ -552,6 +552,67 @@ describe('媒体库', () => {
   });
 });
 
+describe('批量入库接口', () => {
+  it('脚本登录会先取得 CSRF，再建立管理员会话', async () => {
+    const admin = await freshAdminAgent();
+    const server = app.listen(0);
+    try {
+      await new Promise((resolve) => server.once('listening', resolve));
+      const baseUrl = `http://127.0.0.1:${server.address().port}`;
+      const [{ login }, { getText }] = await Promise.all([
+        import('../scripts/lib/auth.mjs'),
+        import('../scripts/lib/http.mjs'),
+      ]);
+      const jar = await login(baseUrl, admin.email, admin.pw);
+      const dashboard = await getText(`${baseUrl}/admin`, { jar });
+      assert.equal(dashboard.status, 200);
+      assert.match(dashboard.text, /后台 · 内容管理/);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('管理员可带封面创建新作品，重复 slug 不覆盖', async () => {
+    const admin = await freshAdminAgent();
+    const slug = `seed-cover-${Date.now()}`;
+    const coverSource = path.join(__dirname, '..', 'public', 'favicon.png');
+
+    const created = await admin.agent.post('/admin/work')
+      .field('_csrf', admin.csrf)
+      .field('title', 'Seed Cover Test')
+      .field('slug', slug)
+      .field('type', 'novel')
+      .field('lang', 'zh')
+      .field('status', 'draft')
+      .field('returnTo', 'edit')
+      .attach('cover', coverSource);
+    assert.equal(created.status, 302);
+    assert.match(created.headers.location, /^\/admin\/work\/[^/]+\/edit$/);
+
+    const db = require('../lib/db');
+    let data = db.read();
+    const work = data.works.find((w) => w.slug === slug);
+    assert.ok(work, '应创建新作品');
+    assert.ok(work.cover.startsWith('/uploads/'), '封面应保存为上传 URL');
+    const uploadRoot = process.env.DATA_DIR
+      ? path.resolve(__dirname, '..', process.env.DATA_DIR)
+      : path.join(__dirname, '..', 'public');
+    const uploadedPath = path.join(uploadRoot, work.cover);
+    assert.ok(fs.existsSync(uploadedPath), '封面文件应存在');
+
+    const duplicate = await admin.agent.post('/admin/work')
+      .type('form')
+      .send({ _csrf: admin.csrf, title: 'Should Not Replace', slug, type: 'novel', lang: 'zh' });
+    assert.equal(duplicate.status, 200);
+    assert.match(duplicate.text, /slug 已被占用/);
+    data = db.read();
+    assert.equal(data.works.filter((w) => w.slug === slug).length, 1);
+    assert.equal(data.works.find((w) => w.slug === slug).title, 'Seed Cover Test');
+
+    fs.unlinkSync(uploadedPath);
+  });
+});
+
 // ════════════════════════════════════════════════════════════════
 // 9. 富文本编辑器
 // ════════════════════════════════════════════════════════════════

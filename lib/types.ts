@@ -36,6 +36,8 @@ export interface ChapterVariants {
   texts?: Partial<Record<'zh' | 'ja' | 'en', string>>;
   /** 有声：音频 URL —— 小说的「有声」属性来源 */
   audioUrl?: string;
+  /** 多语言有声音频 URL */
+  audioUrls?: Partial<Record<'zh' | 'ja' | 'en', string>>;
   /** 视频 URL —— 小说的「衍生视频」属性来源；或独立视频作品的剧集内容 */
   videoUrl?: string;
   /** 章节配图 */
@@ -216,7 +218,7 @@ export interface Database {
 
 /** 章节是否含音频 */
 export function chapterHasAudio(c: Chapter): boolean {
-  return !!(c && c.variants && c.variants.audioUrl);
+  return !!(c && c.variants && (c.variants.audioUrl || Object.values(c.variants.audioUrls || {}).some(Boolean)));
 }
 
 /** 章节是否含视频 */

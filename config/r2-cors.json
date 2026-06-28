@@ -1,0 +1,21 @@
+[
+  {
+    "AllowedOrigins": [
+      "https://www.orderinjp.com",
+      "https://orderinjp.com",
+      "https://platform-mvp.fly.dev"
+    ],
+    "AllowedMethods": [
+      "GET",
+      "HEAD",
+      "PUT"
+    ],
+    "AllowedHeaders": [
+      "Content-Type"
+    ],
+    "ExposeHeaders": [
+      "ETag"
+    ],
+    "MaxAgeSeconds": 3600
+  }
+]

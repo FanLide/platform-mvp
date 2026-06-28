@@ -7,10 +7,11 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test tests/mvp.test.js",
+    "test": "node --test tests/*.test.js",
     "backup": "node scripts/backup-data.js",
     "migrate:postgres": "node scripts/migrate-json-to-postgres.js",
-    "migrate:categories": "node scripts/migrate-categories.js"
+    "migrate:categories": "node scripts/migrate-categories.js",
+    "seed:story": "node scripts/seed-story.mjs"
   },
   "engines": {
     "node": ">=18"

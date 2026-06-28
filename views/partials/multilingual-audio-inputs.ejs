@@ -1,0 +1,18 @@
+<% const currentAudioUrls = audioUrls || {}; %>
+<fieldset class="multilingual-fields">
+  <legend><%= t('label_audio_optional') %></legend>
+  <% [['zh', '中文'], ['ja', '日本語'], ['en', 'English']].forEach(function(item) { const code = item[0]; const label = item[1]; %>
+    <div class="language-field">
+      <label for="audio_<%= code %>"><%= label %></label>
+      <% if (currentAudioUrls[code]) { %>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">
+          <%= t('label_current_file') %><code><%= currentAudioUrls[code] %></code>
+          <% if (allowClear) { %>
+            &nbsp;<label style="display:inline;margin:0"><input type="checkbox" name="clearAudio_<%= code %>" value="1"> <%= t('label_clear_audio') %></label>
+          <% } %>
+        </div>
+      <% } %>
+      <input id="audio_<%= code %>" type="file" name="audio_<%= code %>" accept="audio/*" data-r2 data-kind="audio" data-url-field="audioUrl_<%= code %>" />
+    </div>
+  <% }); %>
+</fieldset>

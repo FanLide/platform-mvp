@@ -29,18 +29,17 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { config as loadDotenv } from 'dotenv';
 
-import { CookieJar, postForm, getText } from './lib/http.mjs';
-import { login, getCsrfToken, getUserIdByEmail, listChapterIdsForWork } from './lib/auth.mjs';
+import { postForm, postMultipart } from './lib/http.mjs';
+import { login, getCsrfToken, getUserIdByEmail } from './lib/auth.mjs';
 import {
   parseChapterDir,
   mergeByIndex,
   projectTexts,
   validateChapters,
 } from './lib/parser-md.mjs';
-import { illustrateChapter } from './lib/illustrate.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -105,7 +104,29 @@ async function loadManifest(path) {
   const abs = resolve(PROJECT_ROOT, path);
   const raw = await readFile(abs, 'utf-8');
   const json = JSON.parse(raw);
-  return stripCommentKeys(json);
+  return { manifest: stripCommentKeys(json), manifestDir: dirname(abs) };
+}
+
+function resolveManifestPath(manifestDir, path) {
+  if (!path) return '';
+  return isAbsolute(path) ? path : resolve(manifestDir, path);
+}
+
+function imageMime(path) {
+  const ext = extname(path).toLowerCase();
+  const types = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif' };
+  const mime = types[ext];
+  if (!mime) throw new Error(`Unsupported cover type "${ext}". Use jpg, png, webp, gif, or avif.`);
+  return mime;
+}
+
+async function coverPart(manifest, manifestDir) {
+  if (!manifest.work.cover) return null;
+  const path = resolveManifestPath(manifestDir, manifest.work.cover);
+  imageMime(path);
+  if (!existsSync(path)) throw new Error(`Cover file not found: ${path}`);
+  const bytes = await readFile(path);
+  return { blob: new Blob([bytes], { type: imageMime(path) }), name: basename(path), path };
 }
 
 // ---------- helpers ----------
@@ -120,7 +141,7 @@ function accessFor(i, rule) {
 }
 
 // ---------- parse step ----------
-async function parseAll(manifest, langMode) {
+async function parseAll(manifest, langMode, manifestDir) {
   const sources = manifest.chapters?.sources;
   if (!sources || typeof sources !== 'object') {
     throw new Error('manifest.chapters.sources is required (per-language dir map)');
@@ -132,9 +153,10 @@ async function parseAll(manifest, langMode) {
       console.log(`[parse] ${lang}: missing config, skip`);
       continue;
     }
-    console.log(`[parse] ${lang}: dir=${cfg.dir}`);
+    const sourceDir = resolveManifestPath(manifestDir, cfg.dir);
+    console.log(`[parse] ${lang}: dir=${sourceDir}`);
     try {
-      const { chapters, errors } = await parseChapterDir(cfg.dir, cfg.filePattern, cfg.h1Regex);
+      const { chapters, errors } = await parseChapterDir(sourceDir, cfg.filePattern, cfg.h1Regex);
       if (errors.length) {
         console.warn(`[parse]   ${lang} warnings:`);
         for (const e of errors) console.warn(`    - ${e}`);
@@ -179,7 +201,7 @@ async function parseAll(manifest, langMode) {
 }
 
 // ---------- dry-run ----------
-function printDryRun(manifest, authorId, projected, parsed, effectivePrimary) {
+function printDryRun(manifest, manifestDir, authorId, projected, parsed, effectivePrimary) {
   const w = manifest.work;
   const rule = manifest.access;
 
@@ -189,7 +211,6 @@ function printDryRun(manifest, authorId, projected, parsed, effectivePrimary) {
   console.log('          完全离线请加 --offline-dry-run（不读 .env、不连网）');
   console.log('');
   console.log('Work:');
-  console.log(`  id:           ${w.id}`);
   console.log(`  slug:         ${w.slug}`);
   console.log(`  title:        ${w.title}`);
   console.log(`  lang:         ${w.lang}    (manifest main language)`);
@@ -200,7 +221,8 @@ function printDryRun(manifest, authorId, projected, parsed, effectivePrimary) {
   console.log(`  authorName:   ${w.authorName}`);
   console.log(`  synopsis:     ${w.synopsis.slice(0, 80)}${w.synopsis.length > 80 ? '…' : ''}`);
   console.log('');
-  console.log(`Cleanup: ${manifest.cleanup?.deleteAllOldChapters ? `DELETE all existing chapters of work.id=${w.id}` : '(none)'}`);
+  console.log('Create mode:  new work only (existing slug will abort; no overwrite/delete)');
+  console.log(`  cover:        ${w.cover ? resolveManifestPath(manifestDir, w.cover) : '(none)'}`);
   console.log('');
   console.log(`Access: first ${rule.n} = ${rule.free}, rest = ${rule.rest}`);
   console.log('');
@@ -233,8 +255,8 @@ async function run() {
 
   // ---- 1. Load manifest first (no env needed) ----
   console.log('[init] loading manifest …');
-  const manifest = await loadManifest(args.manifest);
-  console.log(`[init] work = ${manifest.work.id} (${manifest.work.slug})`);
+  const { manifest, manifestDir } = await loadManifest(args.manifest);
+  console.log(`[init] new work slug = ${manifest.work.slug}`);
 
   const supported = manifest.meta?.supportedLangs;
   if (Array.isArray(supported) && args.lang !== 'all' && !supported.includes(args.lang)) {
@@ -242,10 +264,15 @@ async function run() {
   }
 
   // ---- 2. Parse all sources ----
-  const { merged, parsed, effectivePrimary } = await parseAll(manifest, args.lang);
+  const { merged, parsed, effectivePrimary } = await parseAll(manifest, args.lang, manifestDir);
 
   // ---- 3. Project to --lang subset ----
   const projected = projectTexts(merged, args.lang);
+  if (manifest.work.cover) {
+    const coverPath = resolveManifestPath(manifestDir, manifest.work.cover);
+    imageMime(coverPath);
+    if (!existsSync(coverPath)) throw new Error(`Cover file not found: ${coverPath}`);
+  }
 
   // ---- 4. Network phase (skipped if --offline-dry-run) ----
   let env = null, jar = null, authorId = null;
@@ -268,45 +295,19 @@ async function run() {
 
   // ---- 5. Dry-run prints and exits ----
   if (args.dryRun) {
-    printDryRun(manifest, authorId, projected, parsed, effectivePrimary);
+    printDryRun(manifest, manifestDir, authorId, projected, parsed, effectivePrimary);
     return;
   }
 
-  // ---- 6. Real run: fetch CSRF, cleanup, PATCH work, POST chapters ----
-  console.log('[run] fetching CSRF for /admin …');
-  const csrfAdmin = await getCsrfToken(env.baseUrl, jar, '/admin');
-  console.log(`[run]   ✓ csrf = ${csrfAdmin.slice(0, 8)}…`);
-
-  // ---- cleanup: parse per-work panel by work.id (not title — survives edits) ----
-  let deleted = 0;
-  if (manifest.cleanup?.deleteAllOldChapters) {
-    console.log(`[cleanup] loading /admin to find chapters of work ${manifest.work.id} …`);
-    const { text: adminHtml } = await getText(`${env.baseUrl}/admin`, { jar });
-    const chapterIds = listChapterIdsForWork(adminHtml, manifest.work.id);
-    console.log(`[cleanup]   found ${chapterIds.length} existing chapter(s) for work.id=${manifest.work.id}`);
-
-    if (chapterIds.length === 0) {
-      console.log('[cleanup]   nothing to delete');
-    } else {
-      for (const cid of chapterIds) {
-        const res = await postForm(
-          `${env.baseUrl}/admin/chapter/${cid}/delete`,
-          { _csrf: csrfAdmin },
-          { jar },
-        );
-        const ok = res.status === 302 || res.status === 303;
-        console.log(`[cleanup]   ${ok ? '✓' : '✗'} ${cid} (HTTP ${res.status})`);
-        if (ok) deleted++;
-      }
-    }
-  }
-
-  // ---- update work ----
-  console.log(`[run] PATCH work /admin/work/${manifest.work.id}/edit …`);
-  const workRes = await postForm(
-    `${env.baseUrl}/admin/work/${manifest.work.id}/edit`,
+  // ---- 6. Real run: create a brand-new work, then POST chapters ----
+  console.log('[run] creating new work (duplicate slug will abort) …');
+  const csrfWork = await getCsrfToken(env.baseUrl, jar, '/admin/work/new');
+  const cover = await coverPart(manifest, manifestDir);
+  if (cover) console.log(`[run] cover = ${cover.path}`);
+  const workRes = await postMultipart(
+    `${env.baseUrl}/admin/work`,
     {
-      _csrf: csrfAdmin,
+      _csrf: csrfWork,
       title: manifest.work.title,
       slug: manifest.work.slug,
       type: manifest.work.type,
@@ -316,19 +317,25 @@ async function run() {
       status: manifest.work.status,
       authorId: authorId || '',
       authorName: manifest.work.authorName,
+      returnTo: 'edit',
     },
+    cover ? { cover } : {},
     { jar },
   );
   const workOk = workRes.status === 302 || workRes.status === 303;
-  console.log(`[run]   ${workOk ? '✓' : '✗'} work updated (HTTP ${workRes.status}${workRes.location ? ' → ' + workRes.location : ''})`);
-  if (!workOk) {
+  const workIdMatch = workRes.location.match(/^\/admin\/work\/([^/]+)\/edit$/);
+  console.log(`[run]   ${workOk && workIdMatch ? '✓' : '✗'} work created (HTTP ${workRes.status}${workRes.location ? ' → ' + workRes.location : ''})`);
+  if (!workOk || !workIdMatch) {
     console.error(workRes.text.slice(0, 500));
-    throw new Error('Work update failed');
+    throw new Error('Work creation failed. The slug may already exist; existing works are never overwritten.');
   }
+  const workId = workIdMatch[1];
 
   // ---- create chapters (sequential; concurrency=1 by default) ----
   const illustrateMode = args.illustrate;
+  let illustrateChapter = null;
   if (illustrateMode) {
+    ({ illustrateChapter } = await import('./lib/illustrate.mjs'));
     console.log(`[run] --illustrate enabled: ${args.scenes} scene(s) per chapter via DALL·E 3 → R2`);
     if (!process.env.OPENAI_API_KEY) throw new Error('Missing OPENAI_API_KEY in .env (required for --illustrate)');
   }
@@ -369,7 +376,7 @@ async function run() {
           }
         }
 
-        const chCsrf = await getCsrfToken(env.baseUrl, jar, `/admin/work/${manifest.work.id}/chapter/new`);
+        const chCsrf = await getCsrfToken(env.baseUrl, jar, `/admin/work/${workId}/chapter/new`);
         const access = accessFor(ch.index, manifest.access);
         const fields = {
           _csrf: chCsrf,
@@ -383,7 +390,7 @@ async function run() {
           if (body) fields[`text_${lang}`] = body;
         }
         const res = await postForm(
-          `${env.baseUrl}/admin/work/${manifest.work.id}/chapter`,
+          `${env.baseUrl}/admin/work/${workId}/chapter`,
           fields,
           { jar },
         );
@@ -403,7 +410,7 @@ async function run() {
   const elapsed = ((Date.now() - start) / 1000).toFixed(1);
 
   console.log('');
-  console.log(`[DONE] deleted=${deleted} work=1 created=${success} failed=${failed} elapsed=${elapsed}s`);
+  console.log(`[DONE] work=${workId} created=${success} failed=${failed} elapsed=${elapsed}s`);
   console.log(`验证: 打开 ${env.baseUrl}/work/${manifest.work.slug}`);
 
   const report = {
@@ -413,7 +420,8 @@ async function run() {
     baseUrl: env.baseUrl,
     work: manifest.work,
     authorId,
-    counts: { deleted, created: success, failed },
+    workId,
+    counts: { created: success, failed },
     elapsedSeconds: parseFloat(elapsed),
   };
   const reportDir = join(PROJECT_ROOT, 'scripts', 'reports');

@@ -1,5 +1,5 @@
 <%- include('../partials/header', { pageTitle: t('page_title_new_revision'), useRichTextEditor: true, noindex: true }) %>
-<form class="form-wide" method="post" action="/author/chapter/<%= ch.id %>/revision" enctype="multipart/form-data">
+<form class="form-wide" method="post" action="/author/chapter/<%= ch.id %>/revision" enctype="multipart/form-data" data-direct-upload>
   <h1><%= t('title_new_revision') %></h1>
   <p class="muted"><%= t('msg_revision_hint', { title: work.title }) %></p>
   <% if (existing) { %><div class="panel muted"><%= t('msg_existing_revision_warning') %></div><% } %>
@@ -13,7 +13,7 @@
   <% if (canUploadNovel) { %>
     <%- include('../partials/multilingual-textareas', { texts: existing && existing.patch.texts ? existing.patch.texts : ((ch.variants && ch.variants.texts) || { ja: ch.variants.text || '' }), selectedLang: work.lang || 'zh' }) %>
     <label><%= t('label_replace_images_hint') %></label><input type="file" name="images" accept="image/*" multiple />
-    <label><%= t('label_replace_audio_hint') %></label><input type="file" name="audio" accept="audio/*" />
+    <%- include('../partials/multilingual-audio-inputs', { audioUrls: existing && existing.patch.audioUrls ? existing.patch.audioUrls : (typeof audioUrls !== 'undefined' ? audioUrls : {}), allowClear: true }) %>
   <% } %>
 
   <% if (canUploadVideo) { %>
@@ -27,4 +27,5 @@
     <a class="btn ghost" href="/author"><%= t('btn_cancel') %></a>
   </p>
 </form>
+<script src="/static/js/r2-direct-upload.js" defer></script>
 <%- include('../partials/footer', { useRichTextEditor: true }) %>

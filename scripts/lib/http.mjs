@@ -97,3 +97,24 @@ export async function postForm(url, fields, { jar, csrfField = '_csrf', csrfToke
     redirected: res.status >= 300 && res.status < 400,
   };
 }
+
+export async function postMultipart(url, fields, files = {}, { jar } = {}) {
+  const body = new FormData();
+  for (const [key, value] of Object.entries(fields || {})) {
+    if (value === undefined || value === null) continue;
+    if (Array.isArray(value)) value.forEach((item) => body.append(key, String(item)));
+    else body.append(key, String(value));
+  }
+  for (const [key, file] of Object.entries(files || {})) {
+    if (!file) continue;
+    body.append(key, file.blob, file.name);
+  }
+
+  const res = await httpRequest(url, { method: 'POST', jar, body, redirect: 'manual' });
+  return {
+    status: res.status,
+    location: res.headers.get('location') || '',
+    text: await res.text(),
+    redirected: res.status >= 300 && res.status < 400,
+  };
+}

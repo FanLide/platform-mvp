@@ -1,10 +1,9 @@
 {
-  "_comment": "故事B 本能寺信长 — seed-story manifest 实例。覆盖生产现有 demo 作品 w_honnoji。",
-  "_comment_dir": "源文件已按语言分目录：zh/ 是中文逐章定稿（已齐），ja/ 和 en/ 暂只有翻译 prompt（未翻译完）",
+  "_comment": "故事B 本能寺信长 — seed-story manifest 实例。仅用于创建新作品；若 slug 已存在会拒绝执行。",
+  "_comment_dir": "源目录使用相对 manifest 的路径，可在不同用户名的机器上复用。zh/ 已齐，ja/en 尚未翻译完。",
   "_comment_filename_role": "filename 仅用于匹配；章号 + 标题永远以 H1 解析为准（中文文件名编号经常错位：17-第2章-… 实为第 1 章）",
 
   "work": {
-    "id": "w_honnoji",
     "slug": "honnoji",
     "title": "本能寺、化学で覆す",
     "type": "novel",
@@ -17,11 +16,6 @@
     "authorName": "Fence13"
   },
 
-  "cleanup": {
-    "deleteAllOldChapters": true,
-    "_comment": "demo 占位 3 章 (c_prologue/c_ch1/c_ch2) 灌前全删。脚本按 /admin 面板按 work 解析，第二次跑也不会漏"
-  },
-
   "access": {
     "rule": "first_n_free",
     "n": 3,
@@ -32,19 +26,19 @@
   "chapters": {
     "sources": {
       "zh": {
-        "dir": "/Users/petterfan/Development/short-videos/历史穿越剧/故事B-本能寺信长/zh",
+        "dir": "../../../short-videos/历史穿越剧/故事B-本能寺信长/zh",
         "filePattern": "^\\d+-(?:序章|序章-第\\d+章|第\\d+章)-中文正文定稿\\.md$",
         "h1Regex": "^#\\s*(?:序章|第\\s*(\\d+|[一二三四五六七八九十]+)\\s*章)[\\s　：:]+(.*)$"
       },
       "ja": {
         "_comment": "翻译尚未完成；ja/ 目前只有翻译 prompt。未来翻译文件命名：把 `中文正文定稿` 替换为 `日本語正文定稿`",
-        "dir": "/Users/petterfan/Development/short-videos/历史穿越剧/故事B-本能寺信长/ja",
+        "dir": "../../../short-videos/历史穿越剧/故事B-本能寺信长/ja",
         "filePattern": "^\\d+-(?:序章|序章-第\\d+章|第\\d+章)-日本語正文定稿\\.md$",
         "h1Regex": "^#\\s*(?:序章|第\\s*(\\d+|[一二三四五六七八九十]+)\\s*章)[\\s　：:]+(.*)$"
       },
       "en": {
         "_comment": "翻译尚未完成；en/ 目前只有翻译 prompt。预期命名形如 14-prologue-english-draft.md、17-ch1-english-draft.md",
-        "dir": "/Users/petterfan/Development/short-videos/历史穿越剧/故事B-本能寺信长/en",
+        "dir": "../../../short-videos/历史穿越剧/故事B-本能寺信长/en",
         "filePattern": "^\\d+-(?:序章|序章-第\\d+章|序章|prologue|ch\\d+)-english-draft\\.md$",
         "h1Regex": "^#\\s*(?:序章|Chapter\\s+(\\d+)|Prologue)[:\\s　]+(.*)$"
       }

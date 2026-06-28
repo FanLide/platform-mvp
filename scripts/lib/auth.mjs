@@ -1,16 +1,17 @@
 // scripts/lib/auth.mjs
-// Auth helpers: login, fetch CSRF token, look up user.id by email,
-// list chapter IDs for a specific work (parsed from /admin per-work panel).
+// Auth helpers: login, fetch CSRF token, and look up user.id by email.
 
 import { CookieJar, httpRequest, postForm, getText } from './http.mjs';
 
 export async function login(baseUrl, email, password) {
   const jar = new CookieJar();
+  const csrfToken = await getCsrfToken(baseUrl, jar, '/login');
 
   const loginRes = await postForm(`${baseUrl}/api/auth/login`, {
     email,
     password,
     next: '/admin',
+    _csrf: csrfToken,
   }, { jar });
 
   if (loginRes.status === 302 || loginRes.status === 303) {
@@ -59,25 +60,4 @@ export async function getUserIdByEmail(baseUrl, jar, email) {
     m = allIds[0];
   }
   return m[1];
-}
-
-// Extract chapter IDs that belong to a specific work, by parsing the /admin dashboard
-// HTML per-work panel. Server-renders each work as <div class="panel"> with a work-edit
-// link `/admin/work/<id>/edit` and chapter edit links `/admin/chapter/<id>/edit`.
-//
-// IMPORTANT: chapter IDs are randomly generated (server.js:2163 / lib/db.js:100),
-// so we cannot rely on any prefix. We match on the work's STABLE id (not title) to
-// survive title edits / HTML escaping.
-export function listChapterIdsForWork(adminHtml, workId) {
-  const panels = adminHtml.split(/<div\s+class="panel"/);
-  const workEditRe = /href="\/admin\/work\/([a-z0-9_]+)\/edit"/;
-  const chapterRe = /\/admin\/chapter\/([a-z0-9_]+)\/edit/g;
-
-  for (const panel of panels) {
-    const m = panel.match(workEditRe);
-    if (!m) continue;
-    if (m[1] !== workId) continue;
-    return [...new Set([...panel.matchAll(chapterRe)].map((c) => c[1]))];
-  }
-  return [];
 }

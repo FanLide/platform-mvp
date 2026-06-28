@@ -1,7 +1,7 @@
 # seed-story：通用作品入库脚本
 
 > 把 `短剧/历史穿越剧/<故事名>` 下的 Markdown 章节文件，按 manifest 配置，
-> 通过 HTTP API 灌到生产 `https://www.orderinjp.com/` 的 Postgres。
+> 通过 HTTP 管理接口创建一个全新作品，并把章节灌入生产环境。
 >
 > 一次脚本 = 一个故事 + 一种语言组合。支持多语，可 dry-run。
 
@@ -10,15 +10,16 @@
 - **数据源**：本地 Markdown 章节文件（每语言一个独立目录）
 - **目标系统**：platform-mvp 生产（Fly.io + Postgres/Supabase + R2）
 - **触发人**：作者本人（admin 账户，admin/author 双身份）
-- **不适用范围**：视频作品批量上传、媒体文件迁移（音频/视频/封面）
+- **不适用范围**：视频作品批量上传、音频/视频批量迁移；作品封面已支持
 
 ## 设计原则
 
-1. **走 HTTP，不直写 DB**：生产用 Postgres，`db.json` 是 dev fallback。脚本只走 `POST /api/auth/login` + `POST /admin/work/...`，不碰文件系统、不写 SQL。
-2. **模板驱动**：每本故事一个 `scripts/manifests/<slug>.json` 描述结构，脚本本身不绑定任何故事。
-3. **多语言可分可合**：manifest 里 `chapters.sources.<lang>` 字段按需填；CLI `--lang` 控制灌入范围。
-4. **dry-run 优先**：第一次跑新故事必先 dry-run，确认章号/标题/语言覆盖符合预期再真跑。
-5. **幂等容错**：cleanup 阶段按 `/admin` 面板按 work 解析 chapter id（不再依赖前缀）；章节创建用 chapter_id 命名约定便于排查；单章失败不阻塞其他。
+1. **只创建、不覆盖**：每次执行先创建新作品；slug 已存在时立即失败，不修改或删除任何已有作品/章节。
+2. **走 HTTP，不直写 DB**：生产用 Postgres，`db.json` 是 dev fallback。脚本走现有管理员表单接口，不写 SQL。
+3. **模板驱动**：每本故事一个 `scripts/manifests/<slug>.json` 描述结构，脚本本身不绑定任何故事。
+4. **路径可移植**：章节目录和封面路径允许写相对路径，统一相对 manifest 文件解析。
+5. **多语言可分可合**：manifest 里 `chapters.sources.<lang>` 字段按需填；CLI `--lang` 控制灌入范围。
+6. **dry-run 优先**：第一次跑新故事必先 dry-run，确认章号/标题/语言覆盖符合预期再真跑。
 
 ## 目录结构
 
@@ -47,8 +48,11 @@ platform-mvp/
 ## CLI
 
 ```bash
+# 首次拉取代码或 package-lock.json 更新后，安装锁定版本的依赖
+npm ci
+
 # 1) Dry-run（不写生产，但会登录 + 查 authorId — 详见 "dry-run 行为"）
-node scripts/seed-story.mjs scripts/manifests/honnoji.json --lang all --dry-run
+npm run seed:story -- scripts/manifests/honnoji.json --lang all --dry-run
 
 # 2) 单语言真跑
 node scripts/seed-story.mjs scripts/manifests/honnoji.json --lang ja
@@ -59,6 +63,8 @@ node scripts/seed-story.mjs scripts/manifests/honnoji.json --lang all
 # 4) 自定义并发（默认 1；不推荐 >2）
 node scripts/seed-story.mjs scripts/manifests/honnoji.json --lang all --concurrency 2
 ```
+
+`npm ci` 不负责上传，也不会连接业务数据库。它按照 `package-lock.json` 清理并重建 `node_modules`，确保脚本需要的 `dotenv`、可选插图功能需要的 `openai` 等依赖版本一致。通常只在首次拉取、切换分支或 lockfile 更新后执行，不需要每次上传前执行。
 
 | 参数 | 必填 | 说明 |
 |---|---|---|
@@ -75,21 +81,16 @@ node scripts/seed-story.mjs scripts/manifests/honnoji.json --lang all --concurre
 ```jsonc
 {
   "work": {
-    "id": "w_honnoji",                  // 必填：目标生产里的 work id
     "slug": "honnoji",                  // 必填
     "title": "本能寺、化学で覆す",        // 必填
     "type": "novel",                    // novel | video
     "lang": "ja",                       // 主语言，决定 chapter.variants.text 取哪一语
     "genre": "历史穿越",
     "synopsis": "...",                  // 1 段 80-150 字
-    "cover": "",                        // 留空走 slug 渐变
+    "cover": "./covers/honnoji.jpg",    // 可选；相对 manifest，真跑时随作品上传
     "status": "serializing",            // draft | serializing | completed | unlisted
     "authorEmail": "lidefan13@gmail.com",
     "authorName": "Fence13"             // 显示用
-  },
-
-  "cleanup": {
-    "deleteAllOldChapters": true        // 灌前先 DELETE work 下所有 chapter
   },
 
   "access": {
@@ -102,17 +103,17 @@ node scripts/seed-story.mjs scripts/manifests/honnoji.json --lang all --concurre
   "chapters": {
     "sources": {                        // 每语言独立源目录
       "zh": {
-        "dir": "/abs/path/zh",
+        "dir": "../../../short-videos/故事目录/zh",
         "filePattern": "^\\d+-(?:序章|第\\d+章)-中文正文定稿\\.md$",
         "h1Regex": "^#\\s*(?:序章|第\\s*(\\d+)\\s*章)　?(.*)$"
       },
       "ja": {
-        "dir": "/abs/path/ja",
+        "dir": "../../../short-videos/故事目录/ja",
         "filePattern": "^\\d+-(?:序章|第\\d+章)-日本語正文定稿\\.md$",
         "h1Regex": "^#\\s*(?:序章|第\\s*(\\d+)\\s*話)　?(.*)$"
       },
       "en": {
-        "dir": "/abs/path/en",
+        "dir": "../../../short-videos/故事目录/en",
         "filePattern": "^\\d+-(?:序章|prologue|ch\\d+)-english-draft\\.md$",
         "h1Regex": "^#\\s*(?:序章|Chapter\\s+(\\d+)|Prologue)[:\\s　]+(.*)$"
       }
@@ -168,23 +169,18 @@ node scripts/seed-story.mjs scripts/manifests/honnoji.json --lang all --concurre
 7. if --dry-run:
    printDryRun(manifest, authorId, projected, parsed, effectivePrimary) → exit 0
 8. 真跑：
-   a. getCsrfToken(BASE_URL, jar, '/admin')
-   b. if cleanup.deleteAllOldChapters:
-      GET /admin 拿 HTML
-      listChapterIdsForWork(html, work.id)  // 按 <div class="panel"> 切，按 /admin/work/<id>/edit 匹配
-      for cid in chapterIds: POST /admin/chapter/<cid>/delete
-   c. POST /admin/work/<id>/edit
-      form: title, slug, type, lang, genre, synopsis, status, cover,
-            authorId, authorName
-      （authorId/authorName 字段需要 server.js patch 才能生效，详见"前置修改"）
-   d. for ch in projected (concurrency=1, 每章独立 GET CSRF):
-      GET /admin/work/<id>/chapter/new 拿 csrf
-      POST /admin/work/<id>/chapter
+   a. GET /admin/work/new 获取 CSRF
+   b. POST /admin/work 创建新作品，同时上传可选封面
+      - slug 已存在：HTTP 200 返回表单错误，脚本终止
+      - 创建成功：Location 返回 `/admin/work/<新 id>/edit`
+   c. for ch in projected (concurrency=1, 每章独立 GET CSRF):
+      GET /admin/work/<新 id>/chapter/new 拿 csrf
+      POST /admin/work/<新 id>/chapter
         form: title, index, access,
               text_ja, text_zh, text_en,
               audioUrl="", videoUrl=""
-   e. 写报告 scripts/reports/<slug>-<ISO>.json
-9. 打印 [DONE] 删=N 改=1 增=N 失败=N 用时=Ns
+   d. 写报告 scripts/reports/<slug>-<ISO>.json
+9. 打印 [DONE] work=<新 id> created=N failed=N elapsed=Ns
 10. 提示：打开 https://www.orderinjp.com/work/<slug> 验证
 ```
 
@@ -211,46 +207,21 @@ node scripts/seed-story.mjs scripts/manifests/honnoji.json --lang all --concurre
 | 登录 | `POST /api/auth/login` | ✅ | 无 |
 | 抓 CSRF | `GET /admin` 解析 `<input name=_csrf>` | ✅ | admin |
 | 查 user.id | `GET /admin/users?q=<email>` 解析 `ID: <id>` | ✅ | admin |
-| 列出现有 chapters（按 work） | 解析 `/admin` HTML 的 `<div class="panel">` 切块 | ✅ | admin |
-| 删 chapter | `POST /admin/chapter/<id>/delete` | ✅ | admin |
-| 改 work（含 authorId/authorName）| `POST /admin/work/<id>/edit` | ⚠ 需 patch | admin |
+| 新建作品及封面 | `POST /admin/work` | ✅ | admin |
 | 加 chapter | `POST /admin/work/<id>/chapter` | ✅ | admin |
 
-## 必要的前置修改（不部署，等 review 后再 apply）
+## 封面
 
-### 1) `server.js:2259-2276` 加 authorId / authorName 字段
-
-```diff
--  const { title, slug, genre, synopsis, status } = req.body;
-+  const { title, slug, genre, synopsis, status, authorId, authorName } = req.body;
-   ...
-   if (['novel', 'video'].includes(req.body.type)) work.type = req.body.type;
-   if (['zh', 'ja', 'en'].includes(req.body.lang)) work.lang = req.body.lang;
-+  if (typeof authorId === 'string' && authorId.trim().length > 0) work.authorId = authorId.trim();
-+  if (typeof authorName === 'string' && authorName.length > 0) work.authorName = authorName;
-```
-
-注：**两个字段都只在非空时覆盖**。表单输入空字符串不会清空现有值。
-
-### 2) `views/admin/work-edit.ejs` 加 2 个 input（表单）
-
-在第 13 行（题材）后插入：
-
-```html
-<label>作者 ID（user.id）</label>
-<input name="authorId" value="<%= work.authorId || '' %>" placeholder="14 字符 base36；留空保留原值" />
-<label>作者名（显示）</label>
-<input name="authorName" value="<%= work.authorName || '' %>" placeholder="留空保留原值" />
-```
+`work.cover` 留空时不上传封面；填写文件路径时支持 jpg/jpeg/png/webp/gif/avif。相对路径以 manifest 所在目录为基准。脚本使用 multipart 表单把封面和作品元数据一起提交，服务端继续沿用现有本地/R2 存储逻辑。
 
 ## 后续故事接入流程（模板复用）
 
 1. 复制 `scripts/manifests/_template.json` → `scripts/manifests/<slug>.json`
-2. 填 `work` / `chapters.sources` / `meta` 三个块
+2. 填 `work` / `chapters.sources` / `meta` 三个块；路径优先使用相对路径
 3. `node scripts/seed-story.mjs scripts/manifests/<slug>.json --lang all --offline-dry-run` 看清单
 4. 对照原始 MD 文件确认章号、标题、正文长度无异常
 5. 改为 `--dry-run` 跑通 authorId 解析
-6. 去掉 `--dry-run` 真跑
+6. 确认生产中没有同名 slug，去掉 `--dry-run` 真跑；若 slug 已存在，脚本会拒绝覆盖
 7. 浏览器验证首页、详情页、章节阅读器
 
 ## 已知约束
@@ -259,7 +230,7 @@ node scripts/seed-story.mjs scripts/manifests/honnoji.json --lang all --concurre
 - 故事 B 序章文件名为 `14-序章-第1章-中文正文定稿.md`（"第1章" 在文件名里实为序章），H1 解析必须能识别"序章"独立成节
 - 章节正文体量：单章 < 2MB，文件总数 < 200；超出需考虑 R2 直传正文
 - 生产 `app_state` 单行 JSON 大小限制（Postgres jsonb 单字段 1GB），单本作品 41 章正文预估 < 1MB，远低于限制
-- 媒体文件（封面/音频/视频）走 R2，**不在本脚本范围**
+- 音频/视频批量上传不在本脚本范围；作品封面会随新作品一起上传
 
 ## 修订历史
 
@@ -268,3 +239,4 @@ node scripts/seed-story.mjs scripts/manifests/honnoji.json --lang all --concurre
 | v1 | 2026-06-26 | 初稿：旧母本文件模型（09/10 母本） |
 | v2 | 2026-06-26 | Finding 修订：每语言独立目录、cleanup 按 panel 解析、主语言逐章校验、默认并发 1、dry-run 行为明确、authorId/authorName 留空保留原值 |
 | v3 | 2026-06-26 | Finding 修订 v2：cleanup 按 work.id 而非 title 匹配；effective primary 概念（--lang single 可绕开 work.lang 缺失）；同语言重复 index 报错；parser 支持一文件多章 + 中文数字章号 + 全角空格/全角冒号分隔符；--offline-dry-run 真正离线（不读 .env 不连网） |
+| v4 | 2026-06-27 | 改为只创建新作品；slug 冲突即终止；移除 cleanup/覆盖逻辑；路径相对 manifest；支持随作品上传封面。 |

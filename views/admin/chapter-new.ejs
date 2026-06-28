@@ -14,7 +14,7 @@
   </select>
   <%- include('../partials/multilingual-textareas', { texts: {}, selectedLang: work.lang || 'zh' }) %>
   <label>章节配图（可多选，显示在阅读/有声模块中）</label><input type="file" name="images" accept="image/*" multiple />
-  <label>有声版（音频文件，可选 mp3/m4a）</label><input type="file" name="audio" accept="audio/*" data-r2 data-kind="audio" data-url-field="audioUrl" />
+  <%- include('../partials/multilingual-audio-inputs', { audioUrls: {}, allowClear: false }) %>
   <label>视频版（可选 mp4）</label><input type="file" name="video" accept="video/*" data-r2 data-kind="video" data-url-field="videoUrl" />
   <p class="muted" data-upload-status aria-live="polite"></p>
   <p style="margin-top:16px"><button type="submit" class="btn primary">保存章节</button> <a class="btn ghost" href="/admin">取消</a></p>

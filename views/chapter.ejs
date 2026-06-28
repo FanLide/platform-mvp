@@ -54,11 +54,18 @@
     <% } %>
     <div class="reader-tabs">
       <% if (textHtml) { %><button class="reader-tab active" type="button" data-reader-tab="text"><%= t('reader_tab_text') %></button><% } %>
-      <% if (ch.variants.audioUrl) { %><button class="reader-tab <%= textHtml ? '' : 'active' %>" type="button" data-reader-tab="audio"><%= t('reader_tab_audio') %></button><% } %>
+      <% if (chapterAudio && chapterAudio.url) { %><button class="reader-tab <%= textHtml ? '' : 'active' %>" type="button" data-reader-tab="audio"><%= t('reader_tab_audio') %></button><% } %>
     </div>
 
-    <% if (ch.variants.audioUrl) { %>
+    <% if (chapterAudio && chapterAudio.url) { %>
       <section class="reader-pane <%= textHtml ? '' : 'active' %>" data-reader-pane="audio">
+        <% if (chapterAudio.availableLangs.length > 1) { %>
+          <div class="row" style="margin:0 0 10px">
+            <% chapterAudio.availableLangs.forEach(function(l){ %>
+              <a class="btn sm <%= chapterAudio.selectedLang === l ? 'primary' : 'ghost' %>" href="/chapter/<%= ch.id %>?contentLang=<%= l %>"><%= contentLangLabels[l] || l %></a>
+            <% }) %>
+          </div>
+        <% } %>
         <div class="audio-player-custom" style="background:var(--surface,#1a1a1a);border:1px solid var(--line);border-radius:12px;padding:20px 24px;display:flex;align-items:center;gap:16px;margin:12px 0">
           <button id="audio-play-btn" type="button" onclick="(function(){var a=document.getElementById('audio-native');a.paused?a.play():a.pause()})()" style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--rose));border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px" aria-label="<%= t('a11y_play') %>">▶</button>
           <div style="flex:1;min-width:0">
@@ -68,7 +75,7 @@
           </div>
         </div>
         <audio id="audio-native" preload="metadata" data-progress data-variant="audio" data-chapter="<%= ch.id %>" data-resume="<%= mediaProgress %>" style="display:none">
-          <source src="<%= ch.variants.audioUrl %>"><%= t('audio_fallback_unsupported') %>
+          <source src="<%= chapterAudio.url %>"><%= t('audio_fallback_unsupported') %>
         </audio>
         <script>
           (function(){
@@ -103,7 +110,7 @@
     <% } %>
   </div>
 
-  <% if (!textHtml && !ch.variants.audioUrl) { %>
+  <% if (!textHtml && !(chapterAudio && chapterAudio.url)) { %>
     <p class="muted"><%= t('no_content') %></p>
   <% } %>
 <% } %>

@@ -1,6 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { findWork, chaptersOf, ratingSummary, getResumeChapter, getUser, inLibrary } from '../../lib/data';
+import { findWork, chaptersOf, ratingSummary, getResumeChapter, getUser, inLibrary, availableAudioLangs } from '../../lib/data';
 
 const { slug } = Astro.params;
 const user = getUser(Astro.cookies.get('session')?.value);
@@ -71,7 +71,7 @@ function fmtDate(ts: number): string {
             <a href={`/chapter/${c.id}`}>{c.title}</a>
             <span class="tags">
               <span class={`acc acc-${c.access}`}>{accessLabel[c.access] ?? c.access}</span>
-              {c.variants.audioUrl && <span class="tag">🎧</span>}
+              {availableAudioLangs(c).length > 0 && <span class="tag">🎧</span>}
               {c.variants.videoUrl && <span class="tag">🎬</span>}
             </span>
           </li>

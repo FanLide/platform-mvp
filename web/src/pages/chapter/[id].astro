@@ -2,7 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import {
   findChapter, findWork, chaptersOf, canAccess, getProgress, renderMarkdown, getUser,
-  resolveChapterText, CONTENT_LANG_LABELS,
+  resolveChapterText, resolveChapterAudio, CONTENT_LANG_LABELS,
 } from '../../lib/data';
 
 const { id } = Astro.params;
@@ -28,9 +28,10 @@ const progress = user ? getProgress(user.id, chapter.id) : { text: 0, audio: 0, 
 const cookieLang = Astro.cookies.get('lang')?.value;
 const uiLang = ['zh', 'ja', 'en'].includes(cookieLang || '') ? cookieLang! : 'zh';
 const contentLang = resolveChapterText(chapter, uiLang, Astro.url.searchParams.get('contentLang') || undefined);
+const chapterAudio = resolveChapterAudio(chapter, uiLang, Astro.url.searchParams.get('contentLang') || undefined);
 
 const hasText = !!contentLang.text;
-const hasAudio = !!chapter.variants.audioUrl;
+const hasAudio = !!chapterAudio.url;
 const hasVideo = !!chapter.variants.videoUrl;
 const textHtml = access.allowed ? renderMarkdown(contentLang.text) : '';
 
@@ -85,7 +86,14 @@ const noindex = chapter.access !== 'FREE';
         )}
         {hasAudio && (
           <section class="panel" data-panel="audio" hidden>
-            <audio controls preload="metadata" src={chapter.variants.audioUrl}></audio>
+            {chapterAudio.availableLangs.length > 1 && (
+              <div class="lang-buttons">
+                {chapterAudio.availableLangs.map((l) => (
+                  <a class={chapterAudio.selectedLang === l ? 'on' : ''} href={`/chapter/${chapter.id}?contentLang=${l}`}>{CONTENT_LANG_LABELS[l] || l}</a>
+                ))}
+              </div>
+            )}
+            <audio controls preload="metadata" src={chapterAudio.url}></audio>
           </section>
         )}
         {hasVideo && (

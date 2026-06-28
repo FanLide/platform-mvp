@@ -81,6 +81,13 @@ interface ContentService {
     preferredLang: string;
     availableLangs: string[];
   };
+  resolveChapterAudio(chapter: Chapter, preferredLang?: string, requestedLang?: string): {
+    url: string;
+    selectedLang: string;
+    preferredLang: string;
+    availableLangs: string[];
+  };
+  availableAudioLangs(chapter: Chapter): string[];
 }
 
 interface AuthModule {
@@ -145,6 +152,14 @@ export const CONTENT_LANG_LABELS = content.CONTENT_LANG_LABELS;
 
 export function resolveChapterText(chapter: Chapter, preferredLang?: string, requestedLang?: string) {
   return content.resolveChapterText(chapter, preferredLang, requestedLang);
+}
+
+export function resolveChapterAudio(chapter: Chapter, preferredLang?: string, requestedLang?: string) {
+  return content.resolveChapterAudio(chapter, preferredLang, requestedLang);
+}
+
+export function availableAudioLangs(chapter: Chapter) {
+  return content.availableAudioLangs(chapter);
 }
 
 // ---------- 当前用户：从 session cookie 解析 ----------

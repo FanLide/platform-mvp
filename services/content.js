@@ -69,7 +69,7 @@ function getProgress(userId, chapterId) {
 // 注意：chapterHasAudioBook 的历史语义是「可作为有声书条目」= 有正文或音频，
 // 并非「含音频」。精确的「含音频」请用 work.hasAudio（normalize/迁移脚本写入）。
 function chapterHasAudioBook(c) {
-  return !!(c && c.variants && (availableTextLangs(c).length || c.variants.audioUrl));
+  return !!(c && c.variants && (availableTextLangs(c).length || availableAudioLangs(c).length));
 }
 function chapterHasShortVideo(c) {
   return !!(c && c.variants && c.variants.videoUrl);
@@ -224,6 +224,43 @@ function resolveChapterText(c, preferredLang, requestedLang) {
   };
 }
 
+function audioMapForChapter(c) {
+  const variants = (c && c.variants) || {};
+  const urls = { ...(variants.audioUrls || {}) };
+  if (variants.audioUrl && !CONTENT_LANGS.some((lang) => urls[lang])) {
+    const legacyLang = CONTENT_LANGS.includes(variants.audioLang)
+      ? variants.audioLang
+      : (availableTextLangs(c)[0] || 'ja');
+    urls[legacyLang] = variants.audioUrl;
+  }
+  CONTENT_LANGS.forEach((lang) => { urls[lang] = urls[lang] || ''; });
+  return urls;
+}
+
+function availableAudioLangs(c) {
+  const urls = audioMapForChapter(c);
+  return CONTENT_LANGS.filter((lang) => urls[lang]);
+}
+
+function resolveChapterAudio(c, preferredLang, requestedLang) {
+  const urls = audioMapForChapter(c);
+  const available = availableAudioLangs(c);
+  const requested = CONTENT_LANGS.includes(requestedLang) ? requestedLang : '';
+  const preferred = CONTENT_LANGS.includes(preferredLang) ? preferredLang : 'zh';
+  const selected = (requested && urls[requested] && requested)
+    || (urls[preferred] && preferred)
+    || available[0]
+    || '';
+  return {
+    url: selected ? urls[selected] : '',
+    selectedLang: selected,
+    requestedLang: requested,
+    preferredLang: preferred,
+    availableLangs: available,
+    fallback: !!selected && selected !== preferred && !requested,
+  };
+}
+
 module.exports = {
   works,
   publicWorks,
@@ -254,4 +291,7 @@ module.exports = {
   textMapForChapter,
   availableTextLangs,
   resolveChapterText,
+  audioMapForChapter,
+  availableAudioLangs,
+  resolveChapterAudio,
 };
