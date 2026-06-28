@@ -37,7 +37,8 @@
   <% if (work.cover) { %>
     <div style="margin-bottom:8px"><img src="<%= work.cover %>" style="height:80px;border-radius:4px;border:1px solid #ddd"></div>
   <% } %>
-  <input type="file" name="cover" accept="image/*" data-r2 data-kind="cover" data-url-field="coverUrl" />
+  <p class="upload-field-hint"><%= t('cover_upload_recommendation') %></p>
+  <input type="file" name="cover" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-r2 data-kind="cover" data-url-field="coverUrl" />
   <p class="muted" data-upload-status aria-live="polite"></p>
   <p style="margin-top:16px">
     <button type="submit" class="btn primary">保存</button>

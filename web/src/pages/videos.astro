@@ -4,6 +4,8 @@ import WorkCard from '../components/WorkCard.astro';
 import { videoWorks, getUser } from '../lib/data';
 
 const user = getUser(Astro.cookies.get('session')?.value);
+const cookieLang = Astro.cookies.get('lang')?.value;
+const uiLang = ['zh', 'ja', 'en'].includes(cookieLang || '') ? cookieLang! : 'zh';
 const list = videoWorks();
 ---
 
@@ -20,7 +22,7 @@ const list = videoWorks();
     </div>
   ) : (
     <div class="grid">
-      {list.map((w) => <WorkCard work={w} />)}
+      {list.map((w) => <WorkCard work={w} lang={uiLang} />)}
     </div>
   )}
 

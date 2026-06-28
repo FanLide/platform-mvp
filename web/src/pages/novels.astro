@@ -4,6 +4,8 @@ import WorkCard from '../components/WorkCard.astro';
 import { novelWorks, getUser } from '../lib/data';
 
 const user = getUser(Astro.cookies.get('session')?.value);
+const cookieLang = Astro.cookies.get('lang')?.value;
+const uiLang = ['zh', 'ja', 'en'].includes(cookieLang || '') ? cookieLang! : 'zh';
 const audioOnly = Astro.url.searchParams.get('audio') === '1';
 
 let list = novelWorks();
@@ -23,7 +25,7 @@ if (audioOnly) list = list.filter((w) => w.hasAudio);
     <p class="muted">{audioOnly ? '暂无有声小说。' : '暂无作品。'}</p>
   ) : (
     <div class="grid">
-      {list.map((w) => <WorkCard work={w} />)}
+      {list.map((w) => <WorkCard work={w} lang={uiLang} />)}
     </div>
   )}
 

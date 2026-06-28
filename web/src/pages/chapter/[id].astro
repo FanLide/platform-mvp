@@ -2,7 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import {
   findChapter, findWork, chaptersOf, canAccess, getProgress, renderMarkdown, getUser,
-  resolveChapterText, resolveChapterAudio, currentAudioTimeline, renderMarkdownWithAudioBlocks, CONTENT_LANG_LABELS,
+  resolveChapterText, resolveChapterAudio, resolveWorkTitle, currentAudioTimeline, renderMarkdownWithAudioBlocks, CONTENT_LANG_LABELS,
 } from '../../lib/data';
 
 const { id } = Astro.params;
@@ -27,6 +27,7 @@ const access = canAccess(chapter, user);
 const progress = user ? getProgress(user.id, chapter.id) : { text: 0, audio: 0, video: 0 };
 const cookieLang = Astro.cookies.get('lang')?.value;
 const uiLang = ['zh', 'ja', 'en'].includes(cookieLang || '') ? cookieLang! : 'zh';
+const displayWorkTitle = resolveWorkTitle(work, uiLang);
 const contentLang = resolveChapterText(chapter, uiLang);
 const chapterAudio = resolveChapterAudio(chapter, uiLang);
 
@@ -44,8 +45,8 @@ const noindex = chapter.access !== 'FREE';
 ---
 
 <Layout
-  title={`${chapter.title} · ${work.title}`}
-  description={`${work.title} — ${chapter.title}`}
+  title={`${chapter.title} · ${displayWorkTitle}`}
+  description={`${displayWorkTitle} — ${chapter.title}`}
   user={user}
   noindex={noindex}
   canonical={new URL(`/chapter/${chapter.id}`, Astro.url).href}
@@ -59,7 +60,7 @@ const noindex = chapter.access !== 'FREE';
     data-pos-video={String(progress.video)}
   >
     <nav class="crumbs">
-      <a href={`/work/${work.slug}`}>← {work.title}</a>
+      <a href={`/work/${work.slug}`}>← {displayWorkTitle}</a>
     </nav>
     <h1>{chapter.title}</h1>
 

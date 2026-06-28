@@ -1,12 +1,14 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { getUser, libraryItems } from '../lib/data';
+import { getUser, libraryItems, resolveWorkTitle } from '../lib/data';
 
 const user = getUser(Astro.cookies.get('session')?.value);
 if (!user) {
   return Astro.redirect('/login?next=/library');
 }
 const items = libraryItems(user.id);
+const cookieLang = Astro.cookies.get('lang')?.value;
+const uiLang = ['zh', 'ja', 'en'].includes(cookieLang || '') ? cookieLang! : 'zh';
 ---
 
 <Layout title="我的书架 · 物語ライブラリ" user={user} noindex={true}>
@@ -17,7 +19,7 @@ const items = libraryItems(user.id);
     <ul class="list">
       {items.map(({ work, resume }) => (
         <li>
-          <a class="title" href={`/work/${work.slug}`}>{work.title}</a>
+          <a class="title" href={`/work/${work.slug}`}>{resolveWorkTitle(work, uiLang)}</a>
           {work.hasAudio && <span class="badge">🎧</span>}
           {work.hasVideo && <span class="badge">🎬</span>}
           {resume && <a class="resume" href={`/chapter/${resume.id}`}>继续：{resume.title}</a>}

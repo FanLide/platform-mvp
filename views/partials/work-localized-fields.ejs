@@ -19,7 +19,7 @@
   <% workLangs.forEach(function(item) { const code = item[0]; const label = item[1]; %>
     <div data-hero-lang-panel="<%= code %>" class="<%= selectedWorkLang === code ? 'active' : '' %>">
       <label><%= label %> <%= t('work_localized_title_label') %></label>
-      <input name="title_<%= code %>" value="<%= titleTexts[code] || '' %>" maxlength="120" <%= code === selectedWorkLang ? 'required' : '' %> data-work-title-input>
+      <input name="title_<%= code %>" value="<%= titleTexts[code] || '' %>" maxlength="120" data-work-title-input>
       <label><%= label %> <%= t('work_localized_synopsis_label') %></label>
       <textarea name="synopsis_<%= code %>" maxlength="2000"><%= synopsisTexts[code] || '' %></textarea>
     </div>

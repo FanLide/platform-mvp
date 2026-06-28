@@ -1,12 +1,14 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { getUser, readingHistory } from '../lib/data';
+import { getUser, readingHistory, resolveWorkTitle } from '../lib/data';
 
 const user = getUser(Astro.cookies.get('session')?.value);
 if (!user) {
   return Astro.redirect('/login?next=/history');
 }
 const history = readingHistory(user.id);
+const cookieLang = Astro.cookies.get('lang')?.value;
+const uiLang = ['zh', 'ja', 'en'].includes(cookieLang || '') ? cookieLang! : 'zh';
 const variantLabel: Record<string, string> = { text: '文字', audio: '有声', video: '视频' };
 
 function fmt(ts: number): string {
@@ -24,7 +26,7 @@ function fmt(ts: number): string {
         <li>
           <a class="ch" href={`/chapter/${ch.id}`}>{ch.title}</a>
           <span class="meta">
-            <a href={`/work/${work.slug}`}>{work.title}</a>
+            <a href={`/work/${work.slug}`}>{resolveWorkTitle(work, uiLang)}</a>
             <span class="tag">{variantLabel[variant] ?? variant}</span>
             <time>{fmt(updatedAt)}</time>
           </span>
