@@ -7,7 +7,7 @@
   <% history.forEach(function(item, i){ %>
     <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;<%= i > 0 ? 'border-top:1px solid var(--line)' : '' %>">
       <a href="/chapter/<%= item.ch.id %>" style="flex:1;text-decoration:none;color:inherit">
-        <div style="font-size:13px;color:var(--muted)"><%= item.work.title %></div>
+        <div style="font-size:13px;color:var(--muted)"><%= workTitle(item.work) %></div>
         <div style="font-weight:600;margin:2px 0"><%= item.ch.title %></div>
         <div style="font-size:12px;color:var(--muted)">
           <% if (item.variant === 'text' && item.position > 0) { %>

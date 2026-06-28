@@ -1,0 +1,27 @@
+<%
+  const workLangs = [['zh', t('lang_zh')], ['ja', t('lang_ja')], ['en', t('lang_en')]];
+  const workMeta = typeof work !== 'undefined' && work ? work : {};
+  const titleTexts = Object.assign({}, workMeta.titleTexts || {});
+  const synopsisTexts = Object.assign({}, workMeta.synopsisTexts || {});
+  const legacyLang = ['zh', 'ja', 'en'].includes(workMeta.lang) ? workMeta.lang : (typeof lang !== 'undefined' ? lang : 'zh');
+  if (workMeta.title && !workLangs.some(function(item) { return titleTexts[item[0]]; })) titleTexts[legacyLang] = workMeta.title;
+  if (workMeta.synopsis && !workLangs.some(function(item) { return synopsisTexts[item[0]]; })) synopsisTexts[legacyLang] = workMeta.synopsis;
+  let selectedWorkLang = typeof selectedLang !== 'undefined' && ['zh', 'ja', 'en'].includes(selectedLang) ? selectedLang : legacyLang;
+  if (!['zh', 'ja', 'en'].includes(selectedWorkLang)) selectedWorkLang = 'zh';
+%>
+<section class="work-localized-fields" data-work-localized-fields>
+  <div class="hero-lang-tabs" data-hero-lang-tabs>
+    <% workLangs.forEach(function(item) { const code = item[0]; const label = item[1]; %>
+      <button type="button" class="hero-lang-tab <%= selectedWorkLang === code ? 'active' : '' %>" data-hero-lang-tab="<%= code %>"><%= label %></button>
+    <% }) %>
+  </div>
+  <p class="muted" style="font-size:12px;margin:8px 0 12px"><%= t('work_localized_hint') %></p>
+  <% workLangs.forEach(function(item) { const code = item[0]; const label = item[1]; %>
+    <div data-hero-lang-panel="<%= code %>" class="<%= selectedWorkLang === code ? 'active' : '' %>">
+      <label><%= label %> <%= t('work_localized_title_label') %></label>
+      <input name="title_<%= code %>" value="<%= titleTexts[code] || '' %>" maxlength="120" <%= code === selectedWorkLang ? 'required' : '' %> data-work-title-input>
+      <label><%= label %> <%= t('work_localized_synopsis_label') %></label>
+      <textarea name="synopsis_<%= code %>" maxlength="2000"><%= synopsisTexts[code] || '' %></textarea>
+    </div>
+  <% }) %>
+</section>

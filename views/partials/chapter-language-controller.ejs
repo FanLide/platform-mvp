@@ -1,0 +1,21 @@
+<%
+  const chapterLangs = [['zh', t('lang_zh')], ['ja', t('lang_ja')], ['en', t('lang_en')]];
+  let selectedChapterLang = typeof selectedLang !== 'undefined' && ['zh', 'ja', 'en'].includes(selectedLang) ? selectedLang : (typeof lang !== 'undefined' ? lang : 'zh');
+  if (!['zh', 'ja', 'en'].includes(selectedChapterLang)) selectedChapterLang = 'zh';
+%>
+<section class="chapter-language-controller" data-chapter-language-controller>
+  <div>
+    <p class="chapter-language-kicker"><%= t('chapter_language_kicker') %></p>
+    <h2><%= t('chapter_language_title') %></h2>
+    <p class="muted"><%= t('chapter_language_hint') %></p>
+  </div>
+  <div class="chapter-language-options" role="radiogroup" aria-label="<%= t('chapter_language_title') %>">
+    <% chapterLangs.forEach(function(item) { const code = item[0]; const label = item[1]; %>
+      <label class="chapter-language-option <%= selectedChapterLang === code ? 'is-active' : '' %>">
+        <input type="radio" name="contentLang" value="<%= code %>" data-chapter-language-option <%= selectedChapterLang === code ? 'checked' : '' %>>
+        <span><%= label %></span>
+        <small><%= code %></small>
+      </label>
+    <% }) %>
+  </div>
+</section>

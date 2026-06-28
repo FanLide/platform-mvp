@@ -4,6 +4,7 @@ import WorkCard from '../components/WorkCard.astro';
 import { novelWorks, videoWorks, getUser } from '../lib/data';
 
 const user = getUser(Astro.cookies.get('session')?.value);
+const uiLang = Astro.cookies.get('lang')?.value ?? 'zh';
 const novels = novelWorks();
 const videos = videoWorks();
 const featured = novels.slice(0, 6);
@@ -24,7 +25,7 @@ const featured = novels.slice(0, 6);
       <p class="muted">暂无作品。</p>
     ) : (
       <div class="grid">
-        {featured.map((w) => <WorkCard work={w} />)}
+        {featured.map((w) => <WorkCard work={w} lang={uiLang} />)}
       </div>
     )}
   </section>
@@ -36,7 +37,7 @@ const featured = novels.slice(0, 6);
         <a href="/videos">查看全部（{videos.length}）→</a>
       </div>
       <div class="grid">
-        {videos.slice(0, 6).map((w) => <WorkCard work={w} />)}
+        {videos.slice(0, 6).map((w) => <WorkCard work={w} lang={uiLang} />)}
       </div>
     </section>
   )}

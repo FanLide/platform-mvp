@@ -1,4 +1,4 @@
-<%- include('partials/header', { pageTitle: work.title }) %>
+<%- include('partials/header', { pageTitle: displayTitle || workTitle(work) }) %>
 <%
 var _wCoverGrads=['linear-gradient(145deg,#1E2A3A,#2D1A2D)','linear-gradient(145deg,#2A1820,#3A2418)','linear-gradient(145deg,#162028,#2A1820)','linear-gradient(145deg,#231E30,#2D1A2D)','linear-gradient(145deg,#1A2A1E,#2D2418)','linear-gradient(145deg,#28181E,#1E2030)'];
 function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charCodeAt(i))>>>0;return _wCoverGrads[h%_wCoverGrads.length];}
@@ -13,7 +13,7 @@ function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charC
   </div>
   <div style="flex:1;min-width:240px">
     <div style="font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--gold);margin-bottom:12px;"><%= t(work.type === 'video' ? 'work_type_video' : 'work_type_novel') %> · <%= t('chapters_count', { n: chapters.length }) %></div>
-    <h1 style="margin-top:0;font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:42px;line-height:1.1;"><%= work.title %></h1>
+    <h1 style="margin-top:0;font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;font-size:42px;line-height:1.1;"><%= displayTitle || workTitle(work) %></h1>
     <div class="row">
       <span class="tag"><%= work.genre ? getLabel('genre', work.genre) : t('uncategorized') %></span>
       <span class="stars">★ <%= rating.weighted %></span>
@@ -44,7 +44,7 @@ function _wCoverGrad(s){var h=0;for(var i=0;i<(s||'').length;i++)h=(h*31+s.charC
         <% } %>
       </div>
     <% } %>
-    <p class="muted"><%= work.synopsis %></p>
+    <p class="muted"><%= displaySynopsis || workSynopsis(work) %></p>
     <div class="row" style="flex-wrap:wrap;gap:8px">
       <% if (currentUser) { %>
         <% if (isWorkFollowed) { %>

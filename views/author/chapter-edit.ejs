@@ -1,14 +1,16 @@
 <%- include('../partials/header', { pageTitle: t('page_title_edit_chapter'), useRichTextEditor: true, noindex: true }) %>
 <form class="form-wide" method="post" action="/author/chapter/<%= ch.id %>/edit" enctype="multipart/form-data" data-direct-upload>
   <h1><%= t('title_edit_chapter_video') %></h1>
-  <p class="muted"><%= t('msg_work_edit_hint', { title: work.title }) %></p>
+  <p class="muted"><%= editingPublished ? t('msg_revision_hint', { title: work.title }) : t('msg_work_edit_hint', { title: work.title }) %></p>
+  <% if (editingPublished && existingRevision) { %><div class="panel muted"><%= t('msg_existing_revision_warning') %></div><% } %>
   <% if (error) { %><div class="err"><%= error %></div><% } %>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <label><%= t('label_title_required') %></label><input name="title" value="<%= ch.title %>" required />
   <label><%= t('label_index_sort') %></label><input name="index" type="number" value="<%= ch.index %>" />
 
   <% if (canUploadNovel) { %>
-    <%- include('../partials/multilingual-textareas', { texts: (ch.variants && ch.variants.texts) || { ja: ch.variants.text || '' }, selectedLang: work.lang || 'zh' }) %>
+    <%- include('../partials/chapter-language-controller', { selectedLang: lang || work.lang || 'zh' }) %>
+    <%- include('../partials/multilingual-textareas', { texts: (ch.variants && ch.variants.texts) || { ja: ch.variants.text || '' }, selectedLang: lang || work.lang || 'zh', showLanguagePicker: false }) %>
     <label><%= t('label_chapter_images_append') %></label>
     <% if (ch.variants.imageUrls && ch.variants.imageUrls.length) { %>
       <div class="muted" style="font-size:12px;margin-bottom:6px">
@@ -17,7 +19,7 @@
       </div>
     <% } %>
     <input type="file" name="images" accept="image/*" multiple />
-    <%- include('../partials/multilingual-audio-inputs', { audioUrls: typeof audioUrls !== 'undefined' ? audioUrls : {}, allowClear: true }) %>
+    <%- include('../partials/multilingual-audio-inputs', { audioUrls: typeof audioUrls !== 'undefined' ? audioUrls : {}, allowClear: true, showLanguagePicker: false }) %>
   <% } %>
 
   <% if (canUploadVideo) { %>
@@ -33,7 +35,7 @@
 
   <p class="muted" data-upload-status aria-live="polite"></p>
   <p style="margin-top:16px">
-    <button type="submit" class="btn primary"><%= t('btn_save') %></button>
+    <button type="submit" class="btn primary"><%= editingPublished ? t('btn_submit_revision_review') : t('btn_save') %></button>
     <a class="btn ghost" href="/author"><%= t('btn_cancel') %></a>
   </p>
 </form>

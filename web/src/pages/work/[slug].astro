@@ -1,9 +1,10 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { findWork, chaptersOf, ratingSummary, getResumeChapter, getUser, inLibrary, availableAudioLangs } from '../../lib/data';
+import { findWork, chaptersOf, ratingSummary, getResumeChapter, getUser, inLibrary, availableAudioLangs, resolveWorkTitle, resolveWorkSynopsis } from '../../lib/data';
 
 const { slug } = Astro.params;
 const user = getUser(Astro.cookies.get('session')?.value);
+const uiLang = Astro.cookies.get('lang')?.value ?? 'zh';
 const work = slug ? findWork(slug) : undefined;
 
 if (!work) {
@@ -22,6 +23,8 @@ const noindex = ['draft', 'unlisted'].includes(work.status);
 const isVideo = work.type === 'video';
 const unitLabel = isVideo ? '剧集' : '章节';
 const resumeLabel = isVideo ? '继续观看' : '继续阅读';
+const displayTitle = resolveWorkTitle(work, uiLang);
+const displaySynopsis = resolveWorkSynopsis(work, uiLang);
 
 function fmtDate(ts: number): string {
   try { return new Date(ts).toLocaleDateString('zh-CN'); } catch { return ''; }
@@ -29,8 +32,8 @@ function fmtDate(ts: number): string {
 ---
 
 <Layout
-  title={`${work.title} · 物語ライブラリ`}
-  description={(work.synopsis || '').slice(0, 160)}
+  title={`${displayTitle} · 物語ライブラリ`}
+  description={(displaySynopsis || '').slice(0, 160)}
   user={user}
   noindex={noindex}
   canonical={new URL(`/work/${work.slug}`, Astro.url).href}
@@ -38,17 +41,17 @@ function fmtDate(ts: number): string {
   <article class="work">
     <header class="top">
       <div class="cover" style={work.cover ? `background-image:url(${work.cover})` : undefined}>
-        {!work.cover && <span class="ph">{work.title.slice(0, 1)}</span>}
+        {!work.cover && <span class="ph">{displayTitle.slice(0, 1)}</span>}
       </div>
       <div class="info">
-        <h1>{work.title}</h1>
+        <h1>{displayTitle}</h1>
         <div class="badges">
           {work.hasAudio && <span class="badge">🎧 有声</span>}
           {work.hasVideo && <span class="badge">🎬 含视频</span>}
           {work.genre && <span class="badge ghost">{work.genre}</span>}
         </div>
         <p class="rating">★ {rating.weighted}　<span class="muted">（{rating.count} 人评价）</span></p>
-        <p class="synopsis">{work.synopsis}</p>
+        <p class="synopsis">{displaySynopsis}</p>
         <p class="actions">
           {resume && <a class="btn" href={`/chapter/${resume.id}`}>{resumeLabel}：{resume.title}</a>}
           {user ? (

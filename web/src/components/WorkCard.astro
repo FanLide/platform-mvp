@@ -1,20 +1,23 @@
 ---
 import type { Work } from '../lib/data';
-interface Props { work: Work; }
-const { work } = Astro.props;
+import { resolveWorkTitle, resolveWorkSynopsis } from '../lib/data';
+interface Props { work: Work; lang?: string; }
+const { work, lang = 'zh' } = Astro.props;
+const title = resolveWorkTitle(work, lang);
+const synopsis = resolveWorkSynopsis(work, lang);
 ---
 <a class="work-card" href={`/work/${work.slug}`}>
   <div class="cover" style={work.cover ? `background-image:url(${work.cover})` : undefined}>
-    {!work.cover && <span class="ph">{work.title.slice(0, 1)}</span>}
+    {!work.cover && <span class="ph">{title.slice(0, 1)}</span>}
   </div>
   <div class="meta">
-    <strong class="title">{work.title}</strong>
+    <strong class="title">{title}</strong>
     <div class="badges">
       {work.hasAudio && <span class="badge">🎧 有声</span>}
       {work.hasVideo && <span class="badge">🎬 视频</span>}
       {work.genre && <span class="badge ghost">{work.genre}</span>}
     </div>
-    <p class="synopsis">{(work.synopsis || '').slice(0, 60)}</p>
+    <p class="synopsis">{(synopsis || '').slice(0, 60)}</p>
   </div>
   <style>
     .work-card { display: flex; gap: 0.9rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: inherit; }

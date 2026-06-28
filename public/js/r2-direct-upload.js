@@ -17,8 +17,22 @@
     return fetch('/api/uploads/presign', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-      body: JSON.stringify({ kind: kind, contentType: file.type || 'application/octet-stream', originalName: file.name }),
+      body: JSON.stringify({ kind: kind, contentType: file.type || 'application/octet-stream', originalName: file.name, size: file.size || 0 }),
     }).then(function (r) { return r.json(); });
+  }
+
+  function validateInputFile(input, file) {
+    var maxBytes = Number(input.dataset.maxBytes || 0);
+    if (maxBytes > 0 && file.size > maxBytes) {
+      throw new Error(__i18n.t('upload_file_too_large', { max: Math.round(maxBytes / 1024 / 1024) + 'MB' }));
+    }
+    var allowedExt = (input.dataset.allowedExt || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+    if (allowedExt.length) {
+      var ext = (file.name.split('.').pop() || '').toLowerCase();
+      if (allowedExt.indexOf(ext) === -1) {
+        throw new Error(__i18n.t('upload_audio_bad_format'));
+      }
+    }
   }
 
   function putToR2(url, file, onProgress) {
@@ -54,6 +68,7 @@
             var files = Array.prototype.slice.call(input.files);
             for (var f = 0; f < files.length; f++) {
               var file = files[f];
+              validateInputFile(input, file);
               setStatus(__i18n.t('upload_preparing', { name: file.name }));
               var info = await presign(kind, file);
               if (!info.ok) throw new Error(info.error || '获取上传地址失败');

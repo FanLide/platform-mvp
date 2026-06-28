@@ -5,12 +5,13 @@
   <% if (error) { %><div class="err"><%= error %></div><% } %>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <label><%= t('label_title_required') %></label><input name="title" required />
-  <label><%= t('label_index_sort') %></label><input name="index" type="number" value="0" />
+  <label><%= t('label_index_sort') %></label><input name="index" type="number" value="<%= typeof nextIndex !== 'undefined' ? nextIndex : 0 %>" />
 
   <% if (canUploadNovel) { %>
-    <%- include('../partials/multilingual-textareas', { texts: {}, selectedLang: work.lang || 'zh' }) %>
+    <%- include('../partials/chapter-language-controller', { selectedLang: lang || work.lang || 'zh' }) %>
+    <%- include('../partials/multilingual-textareas', { texts: {}, selectedLang: lang || work.lang || 'zh', showLanguagePicker: false }) %>
     <label><%= t('label_chapter_images') %></label><input type="file" name="images" accept="image/*" multiple />
-    <%- include('../partials/multilingual-audio-inputs', { audioUrls: {}, allowClear: false }) %>
+    <%- include('../partials/multilingual-audio-inputs', { audioUrls: {}, allowClear: false, showLanguagePicker: false }) %>
   <% } %>
 
   <% if (canUploadVideo) { %>

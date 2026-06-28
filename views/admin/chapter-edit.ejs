@@ -7,12 +7,13 @@
   <label>章节标题 *</label><input name="title" value="<%= ch.title %>" required />
   <label>序号（数字，决定排序）</label><input name="index" type="number" value="<%= ch.index %>" />
   <label>访问级别</label>
-  <select name="access">
+  <select name="access" data-chapter-access-select>
     <option value="FREE" <%= ch.access==='FREE'?'selected':'' %>>免费（所有人）</option>
     <option value="LOGIN" <%= ch.access==='LOGIN'?'selected':'' %>>登录可见</option>
     <option value="PAID" <%= ch.access==='PAID'?'selected':'' %>>会员专属（付费占位）</option>
   </select>
-  <%- include('../partials/multilingual-textareas', { texts: (ch.variants && ch.variants.texts) || { ja: ch.variants.text || '' }, selectedLang: work && work.lang ? work.lang : 'zh' }) %>
+  <%- include('../partials/chapter-language-controller', { selectedLang: lang || (work && work.lang ? work.lang : 'zh') }) %>
+  <%- include('../partials/multilingual-textareas', { texts: (ch.variants && ch.variants.texts) || { ja: ch.variants.text || '' }, selectedLang: lang || (work && work.lang ? work.lang : 'zh'), showLanguagePicker: false }) %>
   <label>章节配图（新增上传会追加到现有配图）</label>
   <% if (ch.variants.imageUrls && ch.variants.imageUrls.length) { %>
     <div class="muted" style="font-size:12px;margin-bottom:6px">
@@ -21,7 +22,7 @@
     </div>
   <% } %>
   <input type="file" name="images" accept="image/*" multiple />
-  <%- include('../partials/multilingual-audio-inputs', { audioUrls: typeof audioUrls !== 'undefined' ? audioUrls : {}, allowClear: true }) %>
+  <%- include('../partials/multilingual-audio-inputs', { audioUrls: typeof audioUrls !== 'undefined' ? audioUrls : {}, allowClear: true, showLanguagePicker: false }) %>
   <label>视频版（留空保持原文件）</label>
   <% if (ch.variants.videoUrl) { %>
     <div class="muted" style="font-size:12px;margin-bottom:6px">

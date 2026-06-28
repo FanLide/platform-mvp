@@ -1,0 +1,136 @@
+<%- include('../partials/header', { pageTitle: t('timeline_page_title'), noindex: true }) %>
+
+<main class="timeline-editor" data-timeline-editor>
+  <div class="row" style="justify-content:space-between;margin:20px 0 8px">
+    <div>
+      <a href="/author" class="muted" style="font-size:13px">← <%= t('nav_author_studio') %></a>
+      <h1 style="margin:8px 0 0"><%= t('timeline_page_title') %></h1>
+      <p class="muted"><%= work.title %> · <%= ch.title %></p>
+    </div>
+  </div>
+
+  <p class="muted"><%= t('timeline_intro') %></p>
+  <% if (saved) { %><div class="ok"><%= t('timeline_saved') %></div><% } %>
+  <% if (timelineStale) { %><div class="warn"><%= t('timeline_stale') %></div><% } %>
+  <% if (error) { %><div class="err"><%= error %></div><% } %>
+
+  <div class="timeline-language row">
+    <strong><%= t('timeline_language') %></strong>
+    <% availableLangs.forEach(function(itemLang) { %>
+      <a class="btn sm <%= itemLang === lang ? 'primary' : 'ghost' %>" href="/author/chapter/<%= ch.id %>/audio-timeline?lang=<%= itemLang %>"><%= contentLangLabels[itemLang] || itemLang %></a>
+    <% }); %>
+  </div>
+
+  <div class="timeline-player">
+    <audio controls preload="metadata" src="<%= audioUrl %>" data-timeline-audio></audio>
+    <div class="row" style="justify-content:space-between">
+      <button class="btn ghost" type="button" data-generate-timeline><%= t('timeline_generate') %></button>
+      <span class="muted" data-current-time>0.000s</span>
+    </div>
+    <p class="muted" style="font-size:12px"><%= t('timeline_generate_hint') %></p>
+  </div>
+
+  <form method="post" action="/author/chapter/<%= ch.id %>/audio-timeline" data-timeline-form>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="lang" value="<%= lang %>">
+    <input type="hidden" name="cuesJson" value="" data-cues-json>
+
+    <div class="timeline-blocks">
+      <% blocks.forEach(function(block, index) { var cue = timeline && timeline.cues ? timeline.cues.find(function(item){ return item.blockId === block.blockId; }) : null; %>
+        <section class="timeline-block" data-timeline-block data-block-id="<%= block.blockId %>" data-weight="<%= Math.max(1, block.text.length) %>">
+          <div class="timeline-block-copy">
+            <span class="timeline-block-number"><%= index + 1 %></span>
+            <p><%= block.text %></p>
+          </div>
+          <div class="timeline-times">
+            <label><%= t('timeline_start') %><input type="number" min="0" step="0.001" value="<%= cue ? cue.start : '' %>" data-cue-start></label>
+            <button class="btn sm ghost" type="button" data-set-time="start" title="<%= t('timeline_set_start') %>">⏱ <%= t('timeline_set_start') %></button>
+            <label><%= t('timeline_end') %><input type="number" min="0" step="0.001" value="<%= cue ? cue.end : '' %>" data-cue-end></label>
+            <button class="btn sm ghost" type="button" data-set-time="end" title="<%= t('timeline_set_end') %>">⏱ <%= t('timeline_set_end') %></button>
+          </div>
+        </section>
+      <% }); %>
+    </div>
+
+    <div class="timeline-savebar">
+      <button class="btn primary" type="submit"><%= t('timeline_save') %></button>
+      <span class="err" data-timeline-error hidden></span>
+    </div>
+  </form>
+</main>
+
+<script>
+  (function () {
+    var root = document.querySelector('[data-timeline-editor]');
+    if (!root) return;
+    var audio = root.querySelector('[data-timeline-audio]');
+    var rows = Array.prototype.slice.call(root.querySelectorAll('[data-timeline-block]'));
+    var current = root.querySelector('[data-current-time]');
+    var form = root.querySelector('[data-timeline-form]');
+    var output = root.querySelector('[data-cues-json]');
+    var error = root.querySelector('[data-timeline-error]');
+
+    function value(row, kind) {
+      return parseFloat(row.querySelector('[data-cue-' + kind + ']').value);
+    }
+    function setValue(row, kind, number) {
+      row.querySelector('[data-cue-' + kind + ']').value = Math.max(0, number).toFixed(3);
+    }
+    function seekRow(row) {
+      var start = value(row, 'start');
+      if (Number.isFinite(start)) audio.currentTime = start;
+    }
+
+    audio.addEventListener('timeupdate', function () {
+      current.textContent = audio.currentTime.toFixed(3) + 's';
+      rows.forEach(function (row) {
+        var start = value(row, 'start');
+        var end = value(row, 'end');
+        row.classList.toggle('is-current', Number.isFinite(start) && Number.isFinite(end) && audio.currentTime >= start && audio.currentTime < end);
+      });
+    });
+
+    rows.forEach(function (row) {
+      row.querySelector('[data-set-time="start"]').addEventListener('click', function () { setValue(row, 'start', audio.currentTime); });
+      row.querySelector('[data-set-time="end"]').addEventListener('click', function () { setValue(row, 'end', audio.currentTime); });
+      row.querySelector('.timeline-block-copy').addEventListener('click', function () { seekRow(row); });
+    });
+
+    root.querySelector('[data-generate-timeline]').addEventListener('click', function () {
+      if (!Number.isFinite(audio.duration) || audio.duration <= 0) {
+        audio.load();
+        error.hidden = false;
+        error.textContent = <%- JSON.stringify(t('timeline_error_duration')) %>;
+        return;
+      }
+      var totalWeight = rows.reduce(function (sum, row) { return sum + Number(row.dataset.weight || 1); }, 0);
+      var cursor = 0;
+      rows.forEach(function (row, index) {
+        var start = cursor;
+        cursor += audio.duration * Number(row.dataset.weight || 1) / totalWeight;
+        setValue(row, 'start', start);
+        setValue(row, 'end', index === rows.length - 1 ? audio.duration : cursor);
+      });
+      error.hidden = true;
+    });
+
+    form.addEventListener('submit', function (event) {
+      try {
+        var cues = rows.map(function (row) {
+          var start = value(row, 'start');
+          var end = value(row, 'end');
+          if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) throw new Error(<%- JSON.stringify(t('timeline_error_invalid')) %>);
+          return { blockId: row.dataset.blockId, start: start, end: end };
+        });
+        output.value = JSON.stringify(cues);
+        error.hidden = true;
+      } catch (err) {
+        event.preventDefault();
+        error.hidden = false;
+        error.textContent = err.message;
+      }
+    });
+  })();
+</script>
+
+<%- include('../partials/footer') %>

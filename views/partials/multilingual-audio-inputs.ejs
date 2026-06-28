@@ -1,8 +1,22 @@
-<% const currentAudioUrls = audioUrls || {}; %>
-<fieldset class="multilingual-fields">
+<%
+  const currentAudioUrls = audioUrls || {};
+  const audioLangs = [['zh', t('lang_zh')], ['ja', t('lang_ja')], ['en', t('lang_en')]];
+  let selectedAudioLang = typeof lang !== 'undefined' && ['zh', 'ja', 'en'].includes(lang) ? lang : 'zh';
+  const showAudioLanguagePicker = typeof showLanguagePicker === 'undefined' ? true : !!showLanguagePicker;
+%>
+<fieldset class="multilingual-fields audio-language-upload" data-audio-language-upload>
   <legend><%= t('label_audio_optional') %></legend>
-  <% [['zh', '中文'], ['ja', '日本語'], ['en', 'English']].forEach(function(item) { const code = item[0]; const label = item[1]; %>
-    <div class="language-field">
+  <% if (showAudioLanguagePicker) { %>
+    <label><%= t('audio_upload_lang_picker_label') %></label>
+  <% } %>
+  <select data-audio-lang-select class="<%= showAudioLanguagePicker ? '' : 'visually-hidden' %>" <%= showAudioLanguagePicker ? '' : 'aria-hidden="true" tabindex="-1"' %>>
+    <% audioLangs.forEach(function(item) { const code = item[0]; const label = item[1]; %>
+      <option value="<%= code %>" <%= selectedAudioLang === code ? 'selected' : '' %>><%= label %></option>
+    <% }) %>
+  </select>
+  <p class="muted" style="font-size:12px;margin:8px 0 12px"><%= t('audio_upload_hint') %></p>
+  <% audioLangs.forEach(function(item) { const code = item[0]; const label = item[1]; %>
+    <div class="language-field" data-audio-lang-panel="<%= code %>">
       <label for="audio_<%= code %>"><%= label %></label>
       <% if (currentAudioUrls[code]) { %>
         <div class="muted" style="font-size:12px;margin-bottom:6px">
@@ -12,7 +26,7 @@
           <% } %>
         </div>
       <% } %>
-      <input id="audio_<%= code %>" type="file" name="audio_<%= code %>" accept="audio/*" data-r2 data-kind="audio" data-url-field="audioUrl_<%= code %>" />
+      <input id="audio_<%= code %>" type="file" name="audio_<%= code %>" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" data-r2 data-kind="audio" data-url-field="audioUrl_<%= code %>" data-max-bytes="104857600" data-allowed-ext="mp3,m4a" />
     </div>
   <% }); %>
 </fieldset>

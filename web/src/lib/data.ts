@@ -75,6 +75,8 @@ interface ContentService {
   getResumeChapter(workId: string, userId: string): Chapter | null;
   canAccess(chapter: Pick<Chapter, 'access'>, user: CurrentUser | null): AccessResult;
   CONTENT_LANG_LABELS: Record<string, string>;
+  resolveWorkTitle(work: Work, preferredLang?: string): string;
+  resolveWorkSynopsis(work: Work, preferredLang?: string): string;
   resolveChapterText(chapter: Chapter, preferredLang?: string, requestedLang?: string): {
     text: string;
     selectedLang: string;
@@ -99,11 +101,17 @@ interface DbModule {
 interface MarkedModule {
   parse(md: string): string;
 }
+interface AudioTimelineModule {
+  renderMarkdownWithBlocks(md: string): { html: string; blocks: Array<{ blockId: string; text: string }> };
+  timelineForChapter(chapter: Chapter, lang: string): { sourceTextHash: string; audioUrl: string; cues: Array<{ blockId: string; start: number; end: number }> } | null;
+  isTimelineCurrent(timeline: unknown, markdown: string, audioUrl: string): boolean;
+}
 
 const content = require(path.join(repoRoot, 'services', 'content.js')) as ContentService;
 const auth = require(path.join(repoRoot, 'lib', 'auth.js')) as AuthModule;
 const db = require(path.join(repoRoot, 'lib', 'db.js')) as DbModule;
 const marked = require(path.join(repoRoot, 'node_modules', 'marked')) as MarkedModule;
+const audioTimeline = require(path.join(repoRoot, 'services', 'audio-timeline.js')) as AudioTimelineModule;
 
 // ---------- 频道 / 作品 / 章节 ----------
 export function novelWorks(): Work[] {
@@ -150,6 +158,14 @@ export function canAccess(chapter: Pick<Chapter, 'access'>, user: CurrentUser | 
 
 export const CONTENT_LANG_LABELS = content.CONTENT_LANG_LABELS;
 
+export function resolveWorkTitle(work: Work, preferredLang?: string) {
+  return content.resolveWorkTitle(work, preferredLang);
+}
+
+export function resolveWorkSynopsis(work: Work, preferredLang?: string) {
+  return content.resolveWorkSynopsis(work, preferredLang);
+}
+
 export function resolveChapterText(chapter: Chapter, preferredLang?: string, requestedLang?: string) {
   return content.resolveChapterText(chapter, preferredLang, requestedLang);
 }
@@ -171,6 +187,15 @@ export function getUser(sessionToken?: string): CurrentUser | null {
 // ---------- Markdown 渲染（复用根 node_modules 的 marked） ----------
 export function renderMarkdown(md?: string): string {
   return md ? marked.parse(md) : '';
+}
+
+export function currentAudioTimeline(chapter: Chapter, lang: string, markdown: string, audioUrl: string) {
+  const timeline = audioTimeline.timelineForChapter(chapter, lang);
+  return audioTimeline.isTimelineCurrent(timeline, markdown, audioUrl) ? timeline : null;
+}
+
+export function renderMarkdownWithAudioBlocks(md: string) {
+  return audioTimeline.renderMarkdownWithBlocks(md);
 }
 
 export type { Work, Chapter };

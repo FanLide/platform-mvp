@@ -11,7 +11,7 @@
       </div>
       <div class="body">
         <h3><%= item.ch.title %></h3>
-        <p class="muted" style="font-size:13px;margin:4px 0"><%= item.work.title %></p>
+        <p class="muted" style="font-size:13px;margin:4px 0"><%= workTitle(item.work) %></p>
         <span class="pill <%= item.ch.access %>"><%= item.ch.access==='FREE'?t('access_free'):(item.ch.access==='LOGIN'?t('access_login_label'):t('access_paid_label')) %></span>
       </div>
     </a>

@@ -2,7 +2,7 @@
 
 <p style="margin-top:20px"><a class="muted" href="/shorts">← <%= t('section_shorts') %></a></p>
 <h1><%= ch.title %></h1>
-<p class="muted"><a href="/work/<%= work.slug %>"><%= work.title %></a></p>
+<p class="muted"><a href="/work/<%= work.slug %>"><%= workTitle(work) %></a></p>
 
 <% if (!access.allowed) { %>
   <div class="paywall">

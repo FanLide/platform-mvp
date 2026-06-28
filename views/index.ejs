@@ -139,9 +139,9 @@ var _heroCurrent = heroSlideTexts && heroSlideTexts[heroImageIndex] ? heroSlideT
         <span style="position:absolute;top:10px;left:10px;font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--gold);background:rgba(200,146,42,0.12);border:1px solid rgba(200,146,42,0.3);padding:3px 8px;border-radius:99px;"><%= t('badge_audiobook') %></span>
       </div>
       <div class="body">
-        <h3><%= w.title %></h3>
+        <h3><%= workTitle(w) %></h3>
         <div class="row"><span class="tag"><%= w.genre ? getLabel('genre', w.genre) : t('uncategorized') %></span></div>
-        <p class="muted" style="font-size:13px;margin:8px 0 0;max-height:3.4em;overflow:hidden"><%= w.synopsis %></p>
+        <p class="muted" style="font-size:13px;margin:8px 0 0;max-height:3.4em;overflow:hidden"><%= workSynopsis(w) %></p>
       </div>
     </a>
   <% }) %>
@@ -159,7 +159,7 @@ var _heroCurrent = heroSlideTexts && heroSlideTexts[heroImageIndex] ? heroSlideT
       </div>
       <div class="body">
         <h3><%= item.ch.title %></h3>
-        <p class="muted" style="font-size:13px;margin:6px 0 0"><%= item.work.title %></p>
+        <p class="muted" style="font-size:13px;margin:6px 0 0"><%= workTitle(item.work) %></p>
       </div>
     </a>
   <% }) %>

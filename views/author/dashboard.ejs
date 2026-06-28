@@ -1,11 +1,11 @@
 <%- include('../partials/header', { pageTitle: t('nav_author_studio'), noindex: true }) %>
 
-<div class="row" style="justify-content:space-between;margin-top:20px">
+<div class="row author-dashboard-header">
   <h1 style="margin:0;font-family:Georgia,'Hiragino Mincho ProN',serif;font-weight:normal;"><%= t('nav_author_studio') %></h1>
   <a class="btn primary" href="/author/work/new">+ <%= t('btn_new_work') %></a>
 </div>
 
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;margin:24px 0 32px;">
+<div class="author-stats-grid">
   <div class="stat-card">
     <div class="stat-label"><%= t('author_stats_total_works') %></div>
     <div class="stat-value"><%= works.length %></div>
@@ -38,12 +38,12 @@
 
 <% const STATUS_PILL = { draft:'free', pending_review:'paid', serializing:'free', completed:'free', unlisted:'paid' }; %>
 <% works.forEach(function(w){ var chs = chaptersOf(w.id); var stats = workStatsById[w.id] || {}; %>
-  <div style="border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:20px;">
-    <div style="display:flex;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);">
+  <div class="author-work-card">
+    <div class="author-work-table-head">
       <span style="flex:1;"><%= t('th_work') %></span><span style="width:120px;"><%= t('th_status') %></span><span style="width:90px;"><%= t('th_chapters') %></span><span style="width:160px;text-align:right;"><%= t('th_actions') %></span>
     </div>
-    <div style="padding:16px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);">
-      <div style="flex:1;">
+    <div class="author-work-summary">
+      <div class="author-work-title">
         <strong><%= w.title %></strong>
         <span class="muted" style="margin-left:6px;">/<%= w.slug %></span>
         <div class="author-work-metrics">
@@ -55,11 +55,11 @@
         </div>
         <% if (w.reviewNote) { %><p class="muted" style="margin:4px 0 0"><%= t('label_review_note') %><%= w.reviewNote %></p><% } %>
       </div>
-      <div style="width:120px;">
+      <div class="author-work-status">
         <span class="pill <%= STATUS_PILL[w.status] || 'free' %>"><%= getLabel('workStatus', w.status) %></span>
       </div>
-      <div style="width:90px;color:var(--muted);font-size:14px;"><%= chs.length %> 章</div>
-      <div style="width:160px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+      <div class="author-work-count"><%= chs.length %> 章</div>
+      <div class="author-work-actions">
         <% if (['draft', 'pending_review', 'serializing', 'completed'].includes(w.status)) { %>
           <a class="btn sm ghost" href="/author/work/<%= w.id %>/edit"><%= t('btn_edit_work') %></a>
         <% } %>
@@ -82,7 +82,7 @@
       </div>
     </div>
     <% if (chs.length) { %>
-    <table style="margin:0;width:100%;border-radius:0;">
+    <table class="author-chapter-table">
       <thead>
         <tr>
           <th><%= t('th_index') %></th>
@@ -93,21 +93,26 @@
         </tr>
       </thead>
       <tbody>
-      <% chs.forEach(function(c){ %>
+      <% chs.forEach(function(c){ var pendingRevision = pendingRevisionsByChapter && pendingRevisionsByChapter[c.id]; %>
         <tr>
-          <td><%= c.index %></td>
-          <td><a href="/chapter/<%= c.id %>"><%= c.title %></a></td>
-          <td>
+          <td data-label="<%= t('th_index') %>"><%= c.index %></td>
+          <td data-label="<%= t('th_title') %>">
+            <a href="/chapter/<%= c.id %>"><%= c.title %></a>
+            <% if (pendingRevision) { %>
+              <span class="pill paid" style="margin-left:8px"><%= t('badge_revision_pending') %></span>
+            <% } %>
+          </td>
+          <td data-label="<%= t('th_medium') %>">
             <% if(c.variants.text){ %><span title="文字">📄</span><% } %>
             <% if(c.variants.audioUrl){ %><span title="音频">🎧</span><% } %>
             <% if(c.variants.videoUrl){ %><span title="视频">🎬</span><% } %>
           </td>
-          <td><span class="pill <%= c.access %>"><%= c.access %></span></td>
-          <td>
-            <div class="row">
+          <td data-label="<%= t('th_access') %>"><span class="pill <%= c.access %>"><%= c.access %></span></td>
+          <td data-label="<%= t('th_actions') %>">
+            <div class="row author-chapter-actions">
               <a class="btn sm ghost" href="/author/chapter/<%= c.id %>/edit"><%= t('btn_edit') %></a>
-              <% if (w.status === 'serializing' || w.status === 'completed') { %>
-                <a class="btn sm ghost" href="/author/chapter/<%= c.id %>/revision/new"><%= t('btn_submit_revision') %></a>
+              <% if (availableTextLangs(c).some(function(lang){ return availableAudioLangs(c).includes(lang); })) { %>
+                <a class="btn sm ghost" href="/author/chapter/<%= c.id %>/audio-timeline"><%= t('btn_audio_timeline') %></a>
               <% } %>
               <form method="post" action="/author/chapter/<%= c.id %>/delete"
                     onsubmit="return confirm('<%= t('confirm_delete_chapter', { title: c.title }).replace(/'/g, "\\'") %>')">

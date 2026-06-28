@@ -3,7 +3,7 @@
   <h1>编辑作品</h1>
   <% if (error) { %><div class="err"><%= error %></div><% } %>
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-  <label>标题 *</label><input name="title" value="<%= work.title %>" required />
+  <%- include('../partials/work-localized-fields', { work, selectedLang: lang || work.lang || 'zh' }) %>
   <label>slug（网址用，仅限小写字母/数字/连字符） *</label><input name="slug" value="<%= work.slug %>" required pattern="[a-z0-9][a-z0-9\-_]*" />
   <label>作品类型</label>
   <select name="type">
@@ -33,7 +33,6 @@
     <option value="completed" <%= work.status==='completed'?'selected':'' %>>已完结</option>
     <option value="unlisted" <%= work.status==='unlisted'?'selected':'' %>>已下架</option>
   </select>
-  <label>简介</label><textarea name="synopsis"><%= work.synopsis || '' %></textarea>
   <label>封面图（重新上传可替换原图）</label>
   <% if (work.cover) { %>
     <div style="margin-bottom:8px"><img src="<%= work.cover %>" style="height:80px;border-radius:4px;border:1px solid #ddd"></div>

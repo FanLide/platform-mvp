@@ -2,13 +2,13 @@
 
 <div id="reading-progress" style="height:3px;background:linear-gradient(90deg,var(--gold),var(--rose));width:0%;position:fixed;top:58px;left:0;z-index:9;transition:width 0.15s linear;"></div>
 
-<div class="row" style="align-items:center;justify-content:space-between;margin-top:16px;margin-bottom:8px;gap:8px">
-  <a href="/work/<%= work.slug %>" style="color:var(--muted);font-size:14px;white-space:nowrap;text-decoration:none">← <%= work.title %></a>
-  <span style="color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;text-align:center;flex:1"><%= t('chapter_position', { current: chapterNum, total: chapterTotal }) %></span>
+<div class="chapter-topnav">
+  <a class="chapter-backlink" href="/work/<%= work.slug %>">← <%= workTitle(work) %></a>
+  <span class="chapter-position"><%= t('chapter_position', { current: chapterNum, total: chapterTotal }) %></span>
   <% if (next) { %><a class="btn ghost sm" href="/chapter/<%= next.id %>"><%= t('next_chapter') %></a><% } else { %><span style="width:60px"></span><% } %>
 </div>
 
-<h1><%= ch.title %></h1>
+<h1 class="chapter-title"><%= ch.title %></h1>
 
 <% if (!access.allowed) { %>
   <div class="paywall" style="border:1px dashed var(--gold-dim)">
@@ -34,49 +34,40 @@
 <% } else { %>
 
   <% if (ch.variants.videoUrl) { %>
-    <p><a class="btn ghost" href="/short/<%= ch.id %>"><%= t('open_short_video') %></a></p>
+    <p class="chapter-short-link"><a class="btn ghost" href="/short/<%= ch.id %>"><%= t('open_short_video') %></a></p>
   <% } %>
 
   <div class="reader-shell">
-    <% if (contentLang && contentLang.availableLangs && contentLang.availableLangs.length) { %>
-      <div class="panel muted" style="max-width:720px;margin:10px auto 16px;padding:12px">
-        <% if (contentLang.selectedLang && contentLang.selectedLang !== lang) { %>
-          <p style="margin:0 0 8px"><%= t('content_lang_notice', { preferred: contentLangLabels[lang] || lang, selected: contentLangLabels[contentLang.selectedLang] || contentLang.selectedLang }) %></p>
-        <% } else { %>
-          <p style="margin:0 0 8px"><%= t('content_lang_choose') %></p>
-        <% } %>
-        <div class="row">
-          <% contentLang.availableLangs.forEach(function(l){ %>
-            <a class="btn sm <%= contentLang.selectedLang === l ? 'primary' : 'ghost' %>" href="/chapter/<%= ch.id %>?contentLang=<%= l %>"><%= contentLangLabels[l] || l %></a>
-          <% }) %>
-        </div>
+    <%
+      const hasTextContent = !!textHtml;
+      const hasSameLangAudio = !!(chapterAudio && chapterAudio.url && (!hasTextContent || chapterAudio.selectedLang === contentLang.selectedLang));
+      const readerHtml = audioTimeline && audioTranscriptHtml ? audioTranscriptHtml : textHtml;
+    %>
+    <% if (contentLang && contentLang.selectedLang && contentLang.selectedLang !== lang) { %>
+      <div class="panel muted content-lang-panel">
+        <p style="margin:0"><%= t('content_lang_notice', { preferred: contentLangLabels[lang] || lang, selected: contentLangLabels[contentLang.selectedLang] || contentLang.selectedLang }) %></p>
       </div>
     <% } %>
-    <div class="reader-tabs">
-      <% if (textHtml) { %><button class="reader-tab active" type="button" data-reader-tab="text"><%= t('reader_tab_text') %></button><% } %>
-      <% if (chapterAudio && chapterAudio.url) { %><button class="reader-tab <%= textHtml ? '' : 'active' %>" type="button" data-reader-tab="audio"><%= t('reader_tab_audio') %></button><% } %>
-    </div>
 
-    <% if (chapterAudio && chapterAudio.url) { %>
-      <section class="reader-pane <%= textHtml ? '' : 'active' %>" data-reader-pane="audio">
-        <% if (chapterAudio.availableLangs.length > 1) { %>
-          <div class="row" style="margin:0 0 10px">
-            <% chapterAudio.availableLangs.forEach(function(l){ %>
-              <a class="btn sm <%= chapterAudio.selectedLang === l ? 'primary' : 'ghost' %>" href="/chapter/<%= ch.id %>?contentLang=<%= l %>"><%= contentLangLabels[l] || l %></a>
-            <% }) %>
-          </div>
-        <% } %>
-        <div class="audio-player-custom" style="background:var(--surface,#1a1a1a);border:1px solid var(--line);border-radius:12px;padding:20px 24px;display:flex;align-items:center;gap:16px;margin:12px 0">
-          <button id="audio-play-btn" type="button" onclick="(function(){var a=document.getElementById('audio-native');a.paused?a.play():a.pause()})()" style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--rose));border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px" aria-label="<%= t('a11y_play') %>">▶</button>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:13px;color:var(--muted);margin-bottom:6px"><%= ch.title %></div>
-            <input id="audio-seek" type="range" min="0" max="100" value="0" style="width:100%;accent-color:var(--gold)" oninput="(function(){var a=document.getElementById('audio-native');if(a.duration)a.currentTime=a.duration*(this.value/100)})()" />
-            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px"><span id="audio-cur">0:00</span><span id="audio-dur">--:--</span></div>
+    <% if (hasSameLangAudio) { %>
+      <section class="audio-reader-panel">
+        <div class="audio-player-custom">
+          <button id="audio-play-btn" class="audio-play-btn" type="button" onclick="(function(){var a=document.getElementById('audio-native');a.paused?a.play():a.pause()})()" aria-label="<%= t('a11y_play') %>">▶</button>
+          <div class="audio-player-main">
+            <div class="audio-player-title"><%= ch.title %></div>
+            <input id="audio-seek" class="audio-seek" type="range" min="0" max="100" value="0" oninput="(function(){var a=document.getElementById('audio-native');if(a.duration)a.currentTime=a.duration*(this.value/100)})()" />
+            <div class="audio-time-row"><span id="audio-cur">0:00</span><span id="audio-dur">--:--</span></div>
           </div>
         </div>
         <audio id="audio-native" preload="metadata" data-progress data-variant="audio" data-chapter="<%= ch.id %>" data-resume="<%= mediaProgress %>" style="display:none">
           <source src="<%= chapterAudio.url %>"><%= t('audio_fallback_unsupported') %>
         </audio>
+        <% if (audioTimeline && audioTranscriptHtml) { %>
+          <div class="audio-follow-toolbar">
+            <button class="btn sm ghost" type="button" data-resume-audio-follow hidden><%= t('timeline_resume_follow') %></button>
+          </div>
+          <script type="application/json" data-audio-timeline><%- JSON.stringify(audioTimeline.cues).replace(/</g, '\\u003c') %></script>
+        <% } %>
         <script>
           (function(){
             var a=document.getElementById('audio-native');
@@ -103,14 +94,12 @@
       </div>
     <% } %>
 
-    <% if (textHtml) { %>
-      <section class="reader-pane active" data-reader-pane="text">
-        <div class="reader" id="reader-text" data-chapter="<%= ch.id %>" data-resume="<%= textProgress %>"><%- textHtml %></div>
-      </section>
+    <% if (readerHtml) { %>
+      <div class="reader <%= audioTimeline && audioTranscriptHtml ? 'audio-transcript' : '' %>" id="reader-text" data-chapter="<%= ch.id %>" data-resume="<%= textProgress %>" <%= audioTimeline && audioTranscriptHtml ? 'data-audio-transcript' : '' %>><%- readerHtml %></div>
     <% } %>
   </div>
 
-  <% if (!textHtml && !(chapterAudio && chapterAudio.url)) { %>
+  <% if (!readerHtml && !hasSameLangAudio) { %>
     <p class="muted"><%= t('no_content') %></p>
   <% } %>
 <% } %>

@@ -85,20 +85,61 @@ function _getCsrf() {
   window.addEventListener('pagehide', saveProgress);
 })();
 
-// 阅读页：无声阅读 / 有声播放切换
+// 有声阅读：按段落时间轴高亮并跟随正文。
 (function () {
-  var tabs = document.querySelectorAll('[data-reader-tab]');
-  if (!tabs.length) return;
-  tabs.forEach(function (tab) {
-    tab.addEventListener('click', function () {
-      var key = tab.getAttribute('data-reader-tab');
-      document.querySelectorAll('[data-reader-tab]').forEach(function (x) {
-        x.classList.toggle('active', x === tab);
-      });
-      document.querySelectorAll('[data-reader-pane]').forEach(function (pane) {
-        pane.classList.toggle('active', pane.getAttribute('data-reader-pane') === key);
-      });
+  var audio = document.getElementById('audio-native');
+  var transcript = document.querySelector('[data-audio-transcript]');
+  var data = document.querySelector('[data-audio-timeline]');
+  if (!audio || !transcript || !data) return;
+
+  var cues;
+  try { cues = JSON.parse(data.textContent || '[]'); } catch (_) { return; }
+  if (!Array.isArray(cues) || !cues.length) return;
+
+  var follow = true;
+  var activeId = '';
+  var autoScrollUntil = 0;
+  var resume = document.querySelector('[data-resume-audio-follow]');
+  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function cueAt(time) {
+    for (var i = 0; i < cues.length; i++) {
+      if (time >= cues[i].start && time < cues[i].end) return cues[i];
+    }
+    return null;
+  }
+
+  audio.addEventListener('timeupdate', function () {
+    var cue = cueAt(audio.currentTime);
+    var nextId = cue ? cue.blockId : '';
+    if (nextId === activeId) return;
+    activeId = nextId;
+    transcript.querySelectorAll('[data-audio-block]').forEach(function (block) {
+      var on = block.getAttribute('data-audio-block') === activeId;
+      block.classList.toggle('audio-follow-active', on);
+      if (on) block.setAttribute('aria-current', 'true');
+      else block.removeAttribute('aria-current');
     });
+    if (!follow || !activeId) return;
+    var target = transcript.querySelector('[data-audio-block="' + activeId + '"]');
+    if (target) {
+      autoScrollUntil = Date.now() + 1000;
+      target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+    }
+  });
+
+  window.addEventListener('scroll', function () {
+    if (!audio.paused && Date.now() > autoScrollUntil && follow) {
+      follow = false;
+      if (resume) resume.hidden = false;
+    }
+  }, { passive: true });
+
+  if (resume) resume.addEventListener('click', function () {
+    follow = true;
+    resume.hidden = true;
+    activeId = '';
+    audio.dispatchEvent(new Event('timeupdate'));
   });
 })();
 
@@ -244,6 +285,101 @@ function _getCsrf() {
       root.querySelectorAll('[data-content-lang-panel]').forEach(function (panel) {
         var on = panel.getAttribute('data-content-lang-panel') === active;
         panel.style.display = on ? '' : 'none';
+      });
+    }
+    select.addEventListener('change', sync);
+    sync();
+  });
+})();
+
+// 章节上传/编辑：顶部语言主控件同步正文和音频模块。
+(function () {
+  var storageKey = 'platformMvp.chapterEditorLanguage';
+  function readRememberedLanguage() {
+    try {
+      var value = window.localStorage && window.localStorage.getItem(storageKey);
+      return ['zh', 'ja', 'en'].indexOf(value) !== -1 ? value : '';
+    } catch (err) {
+      return '';
+    }
+  }
+  function rememberLanguage(lang) {
+    if (['zh', 'ja', 'en'].indexOf(lang) === -1) return;
+    try {
+      if (window.localStorage) window.localStorage.setItem(storageKey, lang);
+    } catch (err) {
+      // Storage can be disabled in private browsing; the form still works without caching.
+    }
+  }
+  document.querySelectorAll('[data-chapter-language-controller]').forEach(function (controller) {
+    var form = controller.closest('form') || document;
+    var options = Array.prototype.slice.call(controller.querySelectorAll('[data-chapter-language-option]'));
+    function setLanguage(lang, shouldRemember) {
+      if (!lang) return;
+      options.forEach(function (option) {
+        var on = option.value === lang;
+        option.checked = on;
+        var label = option.closest('.chapter-language-option');
+        if (label) label.classList.toggle('is-active', on);
+      });
+      form.querySelectorAll('[data-content-lang-select], [data-audio-lang-select]').forEach(function (select) {
+        if (select.value !== lang) {
+          select.value = lang;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+      if (shouldRemember) rememberLanguage(lang);
+    }
+    options.forEach(function (option) {
+      option.addEventListener('change', function () {
+        if (option.checked) setLanguage(option.value, true);
+      });
+    });
+    var remembered = readRememberedLanguage();
+    var rememberedOption = remembered && options.find(function (option) { return option.value === remembered; });
+    var checked = rememberedOption || options.find(function (option) { return option.checked; }) || options[0];
+    if (checked) setLanguage(checked.value, false);
+  });
+})();
+
+// 章节访问级别：记住上次选择，减少连续上传时重复操作。
+(function () {
+  var storageKey = 'platformMvp.chapterAccessLevel';
+  var allowed = ['FREE', 'LOGIN', 'PAID'];
+  function readRememberedAccess() {
+    try {
+      var value = window.localStorage && window.localStorage.getItem(storageKey);
+      return allowed.indexOf(value) !== -1 ? value : '';
+    } catch (err) {
+      return '';
+    }
+  }
+  function rememberAccess(value) {
+    if (allowed.indexOf(value) === -1) return;
+    try {
+      if (window.localStorage) window.localStorage.setItem(storageKey, value);
+    } catch (err) {
+      // Storage can be disabled; the form still keeps its server-rendered value.
+    }
+  }
+  document.querySelectorAll('[data-chapter-access-select]').forEach(function (select) {
+    var remembered = readRememberedAccess();
+    if (remembered) select.value = remembered;
+    select.addEventListener('change', function () {
+      rememberAccess(select.value);
+    });
+  });
+})();
+
+// 多语言音频上传：默认显示当前网站语言，切换后仍保留其他语种已选择文件。
+(function () {
+  document.querySelectorAll('[data-audio-language-upload]').forEach(function (root) {
+    var select = root.querySelector('[data-audio-lang-select]');
+    if (!select) return;
+    function sync() {
+      var active = select.value;
+      root.querySelectorAll('[data-audio-lang-panel]').forEach(function (panel) {
+        panel.style.display = panel.getAttribute('data-audio-lang-panel') === active ? '' : 'none';
       });
     }
     select.addEventListener('change', sync);

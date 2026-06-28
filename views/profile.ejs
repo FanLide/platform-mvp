@@ -134,7 +134,7 @@
         <div class="profile-activity-list">
           <% readerSummary.recentProgress.forEach(function(item) { %>
             <a href="/chapter/<%= item.ch.id %>">
-              <span><%= item.work.title %> · <%= item.ch.title %></span>
+              <span><%= workTitle(item.work) %> · <%= item.ch.title %></span>
               <em><%= new Date(item.updatedAt).toLocaleDateString(locale, {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) %></em>
             </a>
           <% }) %>
@@ -150,7 +150,7 @@
         <% if (readerSummary.followedWorks.length) { %>
           <div class="profile-activity-list">
             <% readerSummary.followedWorks.forEach(function(item) { %>
-              <a href="/work/<%= item.work.slug %>"><span><%= item.work.title %></span><em><%= item.work.genre ? getLabel('genre', item.work.genre) : t('uncategorized') %></em></a>
+              <a href="/work/<%= item.work.slug %>"><span><%= workTitle(item.work) %></span><em><%= item.work.genre ? getLabel('genre', item.work.genre) : t('uncategorized') %></em></a>
             <% }) %>
           </div>
         <% } else { %>
@@ -176,7 +176,7 @@
       <% if (readerSummary.myReviews.length) { %>
         <div class="profile-activity-list">
           <% readerSummary.myReviews.forEach(function(item) { %>
-            <a href="/work/<%= item.work.slug %>#reviews"><span><%= item.work.title %> · ★ <%= item.review.rating %></span><em><%= item.review.body || t('placeholder_no_review_text') %></em></a>
+            <a href="/work/<%= item.work.slug %>#reviews"><span><%= workTitle(item.work) %> · ★ <%= item.review.rating %></span><em><%= item.review.body || t('placeholder_no_review_text') %></em></a>
           <% }) %>
         </div>
       <% } else { %>

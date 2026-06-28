@@ -2,7 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import {
   findChapter, findWork, chaptersOf, canAccess, getProgress, renderMarkdown, getUser,
-  resolveChapterText, resolveChapterAudio, CONTENT_LANG_LABELS,
+  resolveChapterText, resolveChapterAudio, currentAudioTimeline, renderMarkdownWithAudioBlocks, CONTENT_LANG_LABELS,
 } from '../../lib/data';
 
 const { id } = Astro.params;
@@ -27,16 +27,19 @@ const access = canAccess(chapter, user);
 const progress = user ? getProgress(user.id, chapter.id) : { text: 0, audio: 0, video: 0 };
 const cookieLang = Astro.cookies.get('lang')?.value;
 const uiLang = ['zh', 'ja', 'en'].includes(cookieLang || '') ? cookieLang! : 'zh';
-const contentLang = resolveChapterText(chapter, uiLang, Astro.url.searchParams.get('contentLang') || undefined);
-const chapterAudio = resolveChapterAudio(chapter, uiLang, Astro.url.searchParams.get('contentLang') || undefined);
+const contentLang = resolveChapterText(chapter, uiLang);
+const chapterAudio = resolveChapterAudio(chapter, uiLang);
 
 const hasText = !!contentLang.text;
-const hasAudio = !!chapterAudio.url;
+const hasAudio = !!chapterAudio.url && (!hasText || chapterAudio.selectedLang === contentLang.selectedLang);
 const hasVideo = !!chapter.variants.videoUrl;
 const textHtml = access.allowed ? renderMarkdown(contentLang.text) : '';
-
-// 默认标签：有文字优先文字，否则音频，否则视频
-const defaultTab = hasText ? 'text' : hasAudio ? 'audio' : hasVideo ? 'video' : 'text';
+const timeline = contentLang.selectedLang && contentLang.selectedLang === chapterAudio.selectedLang
+  ? currentAudioTimeline(chapter, chapterAudio.selectedLang, contentLang.text, chapterAudio.url)
+  : null;
+const audioTranscriptHtml = timeline ? renderMarkdownWithAudioBlocks(contentLang.text).html : '';
+const audioCues = timeline?.cues || [];
+const readerHtml = timeline && audioTranscriptHtml ? audioTranscriptHtml : textHtml;
 const noindex = chapter.access !== 'FREE';
 ---
 
@@ -62,42 +65,21 @@ const noindex = chapter.access !== 'FREE';
 
     {access.allowed ? (
       <>
-        <div class="tabs" role="tablist">
-          {hasText && <button class="tab" data-tab="text">文字</button>}
-          {hasAudio && <button class="tab" data-tab="audio">🎧 有声</button>}
-          {hasVideo && <button class="tab" data-tab="video">🎬 视频</button>}
-        </div>
-
-        {contentLang.availableLangs.length > 0 && (
+        {contentLang.selectedLang !== uiLang && (
           <div class="lang-note">
-            {contentLang.selectedLang !== uiLang && (
-              <p>当前没有 {CONTENT_LANG_LABELS[uiLang] || uiLang} 正文，正在显示 {CONTENT_LANG_LABELS[contentLang.selectedLang] || contentLang.selectedLang}。</p>
-            )}
-            <div class="lang-buttons">
-              {contentLang.availableLangs.map((l) => (
-                <a class={contentLang.selectedLang === l ? 'on' : ''} href={`/chapter/${chapter.id}?contentLang=${l}`}>{CONTENT_LANG_LABELS[l] || l}</a>
-              ))}
-            </div>
+            <p>当前没有 {CONTENT_LANG_LABELS[uiLang] || uiLang} 正文，正在显示 {CONTENT_LANG_LABELS[contentLang.selectedLang] || contentLang.selectedLang}。</p>
           </div>
         )}
 
-        {hasText && (
-          <section class="panel" data-panel="text" set:html={textHtml}></section>
-        )}
         {hasAudio && (
-          <section class="panel" data-panel="audio" hidden>
-            {chapterAudio.availableLangs.length > 1 && (
-              <div class="lang-buttons">
-                {chapterAudio.availableLangs.map((l) => (
-                  <a class={chapterAudio.selectedLang === l ? 'on' : ''} href={`/chapter/${chapter.id}?contentLang=${l}`}>{CONTENT_LANG_LABELS[l] || l}</a>
-                ))}
-              </div>
-            )}
+          <section class="audio-panel">
             <audio controls preload="metadata" src={chapterAudio.url}></audio>
+            {timeline && <script type="application/json" data-audio-timeline set:html={JSON.stringify(audioCues).replace(/</g, '\\u003c')}></script>}
           </section>
         )}
+        {readerHtml && <section class={timeline ? 'panel audio-transcript' : 'panel'} data-audio-transcript={timeline ? true : undefined} set:html={readerHtml}></section>}
         {hasVideo && (
-          <section class="panel" data-panel="video" hidden>
+          <section class="panel video-panel">
             <video controls preload="metadata" playsinline src={chapter.variants.videoUrl}></video>
           </section>
         )}
@@ -126,7 +108,7 @@ const noindex = chapter.access !== 'FREE';
   </article>
 
   <script
-    define:vars={{ defaultTab }}
+    define:vars={{ audioCues }}
     is:inline
   >
     (function () {
@@ -135,15 +117,23 @@ const noindex = chapter.access !== 'FREE';
       const chapterId = root.dataset.chapterId;
       const loggedIn = root.dataset.loggedIn === '1';
 
-      // ---- 标签切换 ----
-      const tabs = Array.from(root.querySelectorAll('.tab'));
-      const panels = Array.from(root.querySelectorAll('.panel'));
-      function show(name) {
-        panels.forEach((p) => { p.hidden = p.dataset.panel !== name; });
-        tabs.forEach((t) => t.classList.toggle('on', t.dataset.tab === name));
+      // ---- 音频段落高亮与自动跟随 ----
+      const audio = root.querySelector('.audio-panel audio');
+      const transcript = root.querySelector('[data-audio-transcript]');
+      if (audio && transcript && Array.isArray(audioCues) && audioCues.length) {
+        let activeId = '';
+        audio.addEventListener('timeupdate', () => {
+          const cue = audioCues.find((item) => audio.currentTime >= item.start && audio.currentTime < item.end);
+          const nextId = cue ? cue.blockId : '';
+          if (nextId === activeId) return;
+          activeId = nextId;
+          transcript.querySelectorAll('[data-audio-block]').forEach((block) => {
+            const on = block.dataset.audioBlock === activeId;
+            block.classList.toggle('audio-follow-active', on);
+            if (on) block.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+        });
       }
-      tabs.forEach((t) => t.addEventListener('click', () => show(t.dataset.tab)));
-      if (tabs.length) show(defaultTab);
 
       if (!loggedIn) return; // 未登录不记录进度
 
@@ -165,7 +155,7 @@ const noindex = chapter.access !== 'FREE';
 
       // 媒体续播：恢复位置 + 定时保存
       ['audio', 'video'].forEach((kind) => {
-        const el = root.querySelector(`[data-panel="${kind}"] ${kind}`);
+        const el = kind === 'audio' ? root.querySelector('.audio-panel audio') : root.querySelector('.video-panel video');
         if (!el) return;
         const start = Number(root.dataset['pos' + kind.charAt(0).toUpperCase() + kind.slice(1)] || 0);
         el.addEventListener('loadedmetadata', () => {
@@ -180,7 +170,7 @@ const noindex = chapter.access !== 'FREE';
       });
 
       // 文字滚动进度
-      const textPanel = root.querySelector('[data-panel="text"]');
+      const textPanel = root.querySelector('.panel');
       if (textPanel) {
         const startText = Number(root.dataset.posText || 0);
         if (startText > 0) window.scrollTo(0, startText);
@@ -196,16 +186,19 @@ const noindex = chapter.access !== 'FREE';
   <style>
     .crumbs { margin-bottom: 0.5rem; }
     .crumbs a { text-decoration: none; color: var(--muted); }
-    .tabs { display: flex; gap: 0.5rem; margin: 0.75rem 0 1rem; }
     .lang-note { padding: 0.75rem; margin: 0.75rem 0 1rem; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); }
     .lang-note p { margin: 0 0 0.5rem; }
     .lang-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; }
     .lang-buttons a { padding: 0.25rem 0.7rem; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; }
     .lang-buttons a.on { background: #8883; }
-    .tab { padding: 0.3rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: inherit; cursor: pointer; font: inherit; }
-    .tab.on { background: #8883; }
+    .reader { width: min(100%, 1120px); margin: 0 auto; padding: 0 20px; }
+    .audio-panel { max-width: 760px; margin: 0.75rem auto 1rem; }
+    .panel { max-width: 680px; margin-left: auto; margin-right: auto; }
     .panel :global(p) { margin: 0 0 1rem; }
     .panel :global(blockquote) { margin: 0 0 1rem; padding-left: 1rem; border-left: 3px solid var(--line); color: var(--muted); }
+    .audio-transcript { margin-top: 1rem; line-height: 1.9; }
+    .audio-transcript :global([data-audio-block]) { border-left: 3px solid transparent; padding: 0.25rem 0.65rem; transition: background 180ms ease, border-color 180ms ease; }
+    .audio-transcript :global(.audio-follow-active) { border-left-color: var(--accent); background: #8882; }
     audio, video { width: 100%; }
     video { max-height: 70vh; background: #000; border-radius: 8px; }
     .gate { padding: 2rem; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
@@ -213,5 +206,25 @@ const noindex = chapter.access !== 'FREE';
     .pager { display: flex; justify-content: space-between; margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
     .pager a { text-decoration: none; }
     .muted { color: var(--muted); }
+    @media (min-width: 1680px) {
+      .reader { max-width: 1280px; padding-left: 32px; padding-right: 32px; }
+      .panel { max-width: 760px; font-size: 18px; line-height: 2.15; }
+      .audio-panel { max-width: 820px; }
+    }
+    @media (max-width: 1180px) {
+      .reader { max-width: 960px; padding-left: 18px; padding-right: 18px; }
+      .panel { max-width: 660px; }
+      .audio-panel { max-width: 720px; }
+    }
+    @media (max-width: 820px) {
+      .reader { padding-left: 14px; padding-right: 14px; }
+      .panel { max-width: 640px; font-size: 16px; line-height: 2; }
+      .audio-panel { max-width: 640px; }
+    }
+    @media (max-width: 560px) {
+      .reader { padding-left: 0; padding-right: 0; }
+      .panel { max-width: 100%; font-size: 16px; line-height: 1.95; }
+      .audio-panel { max-width: 100%; }
+    }
   </style>
 </Layout>

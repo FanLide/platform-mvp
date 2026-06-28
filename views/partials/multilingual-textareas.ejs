@@ -4,16 +4,21 @@
   if (!['zh', 'ja', 'en'].includes(_selected)) {
     _selected = _texts.zh ? 'zh' : (_texts.ja ? 'ja' : (_texts.en ? 'en' : 'zh'));
   }
+  var _showLanguagePicker = typeof showLanguagePicker === 'undefined' ? true : !!showLanguagePicker;
 %>
-<div class="panel multilingual-editor" style="padding:14px;margin-top:10px" data-multilingual-editor>
+<div class="panel multilingual-editor" data-multilingual-editor>
   <p class="muted" style="margin-top:0"><%= t('editor_main_text_label') %></p>
-  <label><%= t('editor_lang_picker_label') %></label>
-  <select name="contentLang" data-content-lang-select>
+  <% if (_showLanguagePicker) { %>
+    <label><%= t('editor_lang_picker_label') %></label>
+  <% } %>
+  <select <%= _showLanguagePicker ? 'name="contentLang"' : '' %> data-content-lang-select class="<%= _showLanguagePicker ? '' : 'visually-hidden' %>" <%= _showLanguagePicker ? '' : 'aria-hidden="true" tabindex="-1"' %>>
     <% ['zh', 'ja', 'en'].forEach(function(l){ %>
       <option value="<%= l %>" <%= _selected === l ? 'selected' : '' %>><%= t('lang_' + l) %></option>
     <% }) %>
   </select>
-  <p class="muted" style="font-size:12px;margin:8px 0 12px"><%= t('editor_lang_picker_hint') %></p>
+  <% if (_showLanguagePicker) { %>
+    <p class="muted" style="font-size:12px;margin:8px 0 12px"><%= t('editor_lang_picker_hint') %></p>
+  <% } %>
   <% ['zh', 'ja', 'en'].forEach(function(l){ %>
     <div data-content-lang-panel="<%= l %>">
       <label><%= t('lang_' + l) %> <%= t('editor_text_label') %></label>
