@@ -240,14 +240,20 @@ function localizedTextMapFromBody(body, prefix, maxLen) {
   return out;
 }
 
-function workLocalizedFieldsFromBody(body, fallbackLang) {
-  const titleTexts = localizedTextMapFromBody(body, 'title', 120);
-  const synopsisTexts = localizedTextMapFromBody(body, 'synopsis', 2000);
+function workLocalizedFieldsFromBody(body, fallbackLang, existingWork) {
+  const hasLocalizedTitles = CONTENT_LANGS.some((lang) => Object.prototype.hasOwnProperty.call(body, `title_${lang}`));
+  const hasLocalizedSynopses = CONTENT_LANGS.some((lang) => Object.prototype.hasOwnProperty.call(body, `synopsis_${lang}`));
+  const titleTexts = hasLocalizedTitles
+    ? localizedTextMapFromBody(body, 'title', 120)
+    : Object.fromEntries(CONTENT_LANGS.map((lang) => [lang, String(existingWork?.titleTexts?.[lang] || '').slice(0, 120)]));
+  const synopsisTexts = hasLocalizedSynopses
+    ? localizedTextMapFromBody(body, 'synopsis', 2000)
+    : Object.fromEntries(CONTENT_LANGS.map((lang) => [lang, String(existingWork?.synopsisTexts?.[lang] || '').slice(0, 2000)]));
   const legacyTitle = String(body.title || '').trim();
   const legacySynopsis = String(body.synopsis || '').trim();
   const lang = CONTENT_LANGS.includes(fallbackLang) ? fallbackLang : 'zh';
-  if (legacyTitle && !CONTENT_LANGS.some((l) => titleTexts[l])) titleTexts[lang] = legacyTitle.slice(0, 120);
-  if (legacySynopsis && !CONTENT_LANGS.some((l) => synopsisTexts[l])) synopsisTexts[lang] = legacySynopsis.slice(0, 2000);
+  if (legacyTitle) titleTexts[lang] = legacyTitle.slice(0, 120);
+  if (legacySynopsis) synopsisTexts[lang] = legacySynopsis.slice(0, 2000);
   return { titleTexts, synopsisTexts };
 }
 
@@ -1602,7 +1608,7 @@ app.post('/author/work/:id/edit', auth.requireApprovedAuthor, upload.single('cov
   const { slug, genre } = req.body;
   const trimSlug = (slug || '').trim();
   const newLang = ['zh', 'ja', 'en'].includes(req.body.lang) ? req.body.lang : (work.lang || 'ja');
-  const localized = workLocalizedFieldsFromBody(req.body, newLang);
+  const localized = workLocalizedFieldsFromBody(req.body, newLang, work);
   const title = primaryWorkText(localized.titleTexts, newLang);
   const synopsis = primaryWorkText(localized.synopsisTexts, newLang);
   if (!title || !trimSlug) return res.render('author/work-edit', { work, error: '标题和 slug 必填', noindex: true });
@@ -2586,7 +2592,7 @@ app.post('/admin/work/:id/edit', auth.requireAdmin, upload.single('cover'), csrf
   const { slug, genre, status } = req.body;
   const trimSlug = (slug || '').trim();
   const newLang = ['zh', 'ja', 'en'].includes(req.body.lang) ? req.body.lang : (work.lang || 'ja');
-  const localized = workLocalizedFieldsFromBody(req.body, newLang);
+  const localized = workLocalizedFieldsFromBody(req.body, newLang, work);
   const title = primaryWorkText(localized.titleTexts, newLang);
   const synopsis = primaryWorkText(localized.synopsisTexts, newLang);
   if (!title || !trimSlug) return res.render('admin/work-edit', { work, error: '标题和 slug 必填' });

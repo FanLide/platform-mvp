@@ -1048,14 +1048,43 @@ describe('用户端专区与创作者入口', () => {
     let work = data.works.find((w) => w.slug === slug);
     assert.ok(work);
 
+    res = await author.agent.get('/author/work/' + work.id + '/edit');
+    assert.equal(res.status, 200);
+    assert.match(res.text, /name="title_zh"/);
+    assert.match(res.text, /name="title_ja"/);
+    assert.match(res.text, /1200 × 1600px/);
+
     res = await author.agent.post('/author/work/' + work.id + '/edit').type('form')
-      .send({ _csrf: author.csrf, title: '草稿作品修订', slug, genre: '奇幻', lang: 'zh', synopsis: '新版简介' });
+      .send({
+        _csrf: author.csrf,
+        title_zh: '草稿作品修订',
+        title_ja: '下書き作品・改訂版',
+        title_en: 'Revised draft work',
+        synopsis_zh: '新版简介',
+        synopsis_ja: '改訂版の紹介',
+        synopsis_en: 'Revised synopsis',
+        slug,
+        genre: '奇幻',
+        lang: 'zh'
+      });
     assert.equal(res.status, 302);
 
     data = require('../lib/db').read();
     work = data.works.find((w) => w.id === work.id);
     assert.equal(work.title, '草稿作品修订');
     assert.equal(work.synopsis, '新版简介');
+    assert.equal(work.titleTexts.ja, '下書き作品・改訂版');
+    assert.equal(work.titleTexts.en, 'Revised draft work');
+    assert.equal(work.synopsisTexts.en, 'Revised synopsis');
+
+    res = await author.agent.post('/author/work/' + work.id + '/edit').type('form')
+      .send({ _csrf: author.csrf, title: '脚本兼容修订', slug, genre: '奇幻', lang: 'zh', synopsis: '脚本兼容简介' });
+    assert.equal(res.status, 302);
+    data = require('../lib/db').read();
+    work = data.works.find((w) => w.id === work.id);
+    assert.equal(work.titleTexts.zh, '脚本兼容修订');
+    assert.equal(work.titleTexts.ja, '下書き作品・改訂版', '旧脚本更新不应清空日语标题');
+    assert.equal(work.titleTexts.en, 'Revised draft work', '旧脚本更新不应清空英语标题');
 
     res = await author.agent.post('/author/work/' + work.id + '/chapter').type('form')
       .send({ _csrf: author.csrf, title: '草稿章', index: '1', text: '初稿正文' });
