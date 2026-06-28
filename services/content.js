@@ -14,6 +14,33 @@ const db = require('../lib/db');
 const CONTENT_LANGS = ['zh', 'ja', 'en'];
 const CONTENT_LANG_LABELS = { zh: '中文', ja: '日本語', en: 'English' };
 
+function localizedMap(entity, field) {
+  const map = { zh: '', ja: '', en: '' };
+  if (!entity) return map;
+  const texts = entity[field + 'Texts'];
+  if (texts && typeof texts === 'object') {
+    CONTENT_LANGS.forEach((lang) => { map[lang] = texts[lang] || ''; });
+  }
+  if (!CONTENT_LANGS.some((lang) => map[lang]) && entity[field]) {
+    const lang = CONTENT_LANGS.includes(entity.lang) ? entity.lang : 'ja';
+    map[lang] = entity[field];
+  }
+  return map;
+}
+
+function pickLocalized(map, preferredLang, fallbackValue) {
+  const preferred = CONTENT_LANGS.includes(preferredLang) ? preferredLang : 'zh';
+  return map[preferred] || map.zh || map.ja || map.en || fallbackValue || '';
+}
+
+function resolveWorkTitle(work, preferredLang) {
+  return pickLocalized(localizedMap(work, 'title'), preferredLang, work && work.title);
+}
+
+function resolveWorkSynopsis(work, preferredLang) {
+  return pickLocalized(localizedMap(work, 'synopsis'), preferredLang, work && work.synopsis);
+}
+
 // ---------- 作品 / 章节基础查询 ----------
 
 function works() {
@@ -288,6 +315,9 @@ module.exports = {
   audioNovels,
   CONTENT_LANGS,
   CONTENT_LANG_LABELS,
+  localizedMap,
+  resolveWorkTitle,
+  resolveWorkSynopsis,
   textMapForChapter,
   availableTextLangs,
   resolveChapterText,

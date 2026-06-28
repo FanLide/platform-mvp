@@ -70,7 +70,8 @@ describe('访问控制', () => {
     const res = await request(app).get('/chapter/c_prologue').set('Cookie', 'lang=en');
     assert.equal(res.status, 200);
     assert.ok(res.text.includes('There is no English text yet'), '应提示当前没有英语正文');
-    assert.ok(res.text.includes('日本語'), '应显示可选日语正文语言');
+    assert.ok(res.text.includes('日本語'), '应提示当前显示的正文语言');
+    assert.ok(!res.text.includes('contentLang='), '章节页不应提供独立正文语言切换');
   });
 
   it('LOGIN 章节 — 未登录显示登录提示', async () => {
@@ -723,8 +724,10 @@ describe('用户端专区与创作者入口', () => {
 
     res = await request(app).get('/chapter/c_prologue');
     assert.equal(res.status, 200);
-    assert.ok(res.text.includes('data-reader-tab="text"'));
-    assert.ok(res.text.includes('data-reader-tab="audio"'));
+    assert.ok(!res.text.includes('data-reader-tab="text"'));
+    assert.ok(!res.text.includes('data-reader-tab="audio"'));
+    assert.ok(res.text.includes('id="audio-native"'));
+    assert.ok(res.text.includes('id="reader-text"'));
     assert.ok(res.text.includes('/uploads/demo-image.jpg'));
     assert.ok(res.text.includes('/short/c_prologue'));
 
@@ -909,16 +912,55 @@ describe('用户端专区与创作者入口', () => {
     assert.ok(work);
     assert.equal(work.authorId, approvedUser.id);
 
+    await author.agent.get('/setlang/ja');
+    res = await author.agent.get('/author/work/' + work.id + '/chapter/new');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('data-chapter-language-controller'));
+    assert.ok(res.text.includes('data-chapter-language-option checked'));
+    assert.ok(res.text.includes('value="ja" data-chapter-language-option checked'));
+    assert.ok(res.text.includes('data-audio-language-upload'));
+    assert.ok(res.text.includes('<option value="ja" selected'));
+    assert.ok(res.text.includes('data-max-bytes="104857600"'));
+    assert.ok(res.text.includes('accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a"'));
+    assert.match(res.text, /name="index" type="number" value="0"/);
+
+    res = await author.agent.post('/api/uploads/presign')
+      .set('X-CSRF-Token', author.csrf)
+      .send({ kind: 'audio', contentType: 'audio/wav', originalName: 'bad.wav', size: 1000 });
+    assert.equal(res.status, 400);
+
+    res = await author.agent.post('/api/uploads/presign')
+      .set('X-CSRF-Token', author.csrf)
+      .send({ kind: 'audio', contentType: 'audio/mpeg', originalName: 'too-big.mp3', size: 101 * 1024 * 1024 });
+    assert.equal(res.status, 400);
+
     res = await author.agent.post('/author/work/' + work.id + '/chapter').type('form')
-      .send({ _csrf: author.csrf, title: '第一章', index: '1', text: '作者正文' });
+      .send({ _csrf: author.csrf, title: '第一章', index: '0', text: '作者正文', audioUrl_zh: 'https://media.example.com/author-chapter-zh.mp3' });
     assert.equal(res.status, 302);
 
     data = require('../lib/db').read();
     const ch = data.chapters.find((c) => c.workId === work.id && c.title === '第一章');
     assert.ok(ch);
+    assert.equal(ch.index, 0);
     assert.equal(ch.authorId, approvedUser.id);
     assert.equal(ch.variants.text, '作者正文');
     assert.equal(ch.variants.texts.zh, '作者正文');
+    assert.equal(ch.variants.audioUrls.zh, 'https://media.example.com/author-chapter-zh.mp3');
+
+    res = await author.agent.get('/author/chapter/' + ch.id + '/audio-timeline?lang=zh');
+    assert.equal(res.status, 200);
+    assert.match(res.text, /段落音频时间轴|段落別音声タイムライン/);
+    const blockId = res.text.match(/data-block-id="([^"]+)"/)[1];
+
+    res = await author.agent.post('/author/chapter/' + ch.id + '/audio-timeline').type('form')
+      .send({
+        _csrf: author.csrf,
+        lang: 'zh',
+        cuesJson: JSON.stringify([{ blockId, start: 0, end: 5.5 }]),
+      });
+    assert.equal(res.status, 302);
+    data = require('../lib/db').read();
+    assert.equal(data.chapters.find((c) => c.id === ch.id).variants.audioCues.zh.cues[0].end, 5.5);
 
     res = await author.agent.post('/author/work/' + work.id + '/chapter').type('form')
       .send({ _csrf: author.csrf, title: '日语章', index: '2', contentLang: 'ja', text: '日本語本文' });
@@ -929,6 +971,10 @@ describe('用户端专区与创作者入口', () => {
     assert.ok(jaCh);
     assert.equal(jaCh.variants.texts.ja, '日本語本文');
     assert.equal(jaCh.variants.texts.zh, '');
+
+    res = await author.agent.get('/author/work/' + work.id + '/chapter/new');
+    assert.equal(res.status, 200);
+    assert.match(res.text, /name="index" type="number" value="3"/);
 
     res = await request(app).get('/audiobooks');
     assert.equal(res.status, 200);
@@ -955,6 +1001,21 @@ describe('用户端专区与创作者入口', () => {
     res = await request(app).get('/audiobooks');
     assert.equal(res.status, 200);
     assert.ok(res.text.includes(slug), '审核通过后应公开出现在有声书区');
+
+    res = await request(app).get('/chapter/' + ch.id);
+    assert.equal(res.status, 200);
+    assert.ok(!res.text.includes('contentLang='));
+    assert.ok(!res.text.includes('data-reader-tab="audio"'));
+    assert.ok(res.text.includes('id="audio-native"'));
+    assert.ok(res.text.includes('id="reader-text"'));
+    assert.match(res.text, /data-audio-transcript/);
+    assert.match(res.text, new RegExp(`data-audio-block="${blockId}"`));
+
+    res = await request(app).get('/chapter/' + jaCh.id);
+    assert.equal(res.status, 200);
+    assert.ok(!res.text.includes('contentLang='));
+    assert.ok(!res.text.includes('id="audio-native"'), '无音频章节不应显示播放器');
+    assert.ok(res.text.includes('id="reader-text"'));
 
     res = await author.agent.get('/author/work/' + work.id + '/edit');
     assert.equal(res.status, 200, '已发布作品应允许作者直接编辑');
@@ -1091,7 +1152,7 @@ describe('用户端专区与创作者入口', () => {
     assert.equal(data.contentRevisions.find((r) => r.id === revision.id).status, 'approved');
   });
 
-  it('作者可直接编辑和删除已发布状态的作品与章节', async () => {
+  it('作者编辑已发布章节会自动提交改稿，审核通过后才替换线上内容', async () => {
     const author = await freshAgent();
     await author.agent.post('/creator/apply').type('form')
       .send({
@@ -1150,12 +1211,32 @@ describe('用户端专区与创作者入口', () => {
     data = require('../lib/db').read();
     assert.equal(data.chapters.filter((c) => c.workId === work.id).length, 2);
 
-    // 6. 作者直接编辑已发布章节
+    // 6. 作者编辑已发布章节：保存后只生成待审核改稿，线上章节不变
     let ch = data.chapters.find((c) => c.workId === work.id && c.title === '发布章');
     res = await author.agent.post('/author/chapter/' + ch.id + '/edit').type('form')
       .send({ _csrf: author.csrf, title: '发布章(已修改)', index: '1', text: '修改后的正文' });
     assert.equal(res.status, 302);
 
+    data = require('../lib/db').read();
+    ch = data.chapters.find((c) => c.id === ch.id);
+    assert.equal(ch.title, '发布章');
+    assert.equal(ch.variants.text, '发布正文');
+    const pendingRevision = data.contentRevisions.find((r) => r.chapterId === ch.id && r.status === 'pending');
+    assert.ok(pendingRevision);
+    assert.equal(pendingRevision.patch.title, '发布章(已修改)');
+    assert.equal(pendingRevision.patch.text, '修改后的正文');
+
+    res = await author.agent.get('/author');
+    assert.equal(res.status, 200);
+    assert.ok(res.text.includes('改稿待审核'));
+
+    res = await author.agent.get('/author/chapter/' + ch.id + '/revision/new');
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.location, '/author/chapter/' + ch.id + '/edit');
+
+    res = await admin.agent.post('/admin/revisions/' + pendingRevision.id + '/approve').type('form')
+      .send({ _csrf: admin.csrf, reviewNote: 'ok' });
+    assert.equal(res.status, 302);
     data = require('../lib/db').read();
     ch = data.chapters.find((c) => c.id === ch.id);
     assert.equal(ch.title, '发布章(已修改)');

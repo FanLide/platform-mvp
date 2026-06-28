@@ -38,6 +38,14 @@ export interface ChapterVariants {
   audioUrl?: string;
   /** 多语言有声音频 URL */
   audioUrls?: Partial<Record<'zh' | 'ja' | 'en', string>>;
+  /** 各语言的段落音频时间轴 */
+  audioCues?: Partial<Record<'zh' | 'ja' | 'en', {
+    sourceTextHash: string;
+    audioUrl: string;
+    cues: Array<{ blockId: string; start: number; end: number }>;
+    updatedAt: number;
+    updatedBy: string;
+  }>>;
   /** 视频 URL —— 小说的「衍生视频」属性来源；或独立视频作品的剧集内容 */
   videoUrl?: string;
   /** 章节配图 */
@@ -62,7 +70,9 @@ export interface Work {
   /** 新增：顶层大分类。老数据迁移时默认 'novel' */
   type: WorkType;
   title: string;
+  titleTexts?: Record<string, string>;
   synopsis: string;
+  synopsisTexts?: Record<string, string>;
   cover: string;
   /** 子分类/题材（历史穿越…），做二级筛选 */
   genre: string;

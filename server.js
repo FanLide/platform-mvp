@@ -14,6 +14,7 @@ const csrf = require('./lib/csrf');
 const notify = require('./lib/notify');
 const mediaStorage = require('./lib/media-storage');
 const mailer = require('./lib/mailer');
+const audioTimeline = require('./services/audio-timeline');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -75,13 +76,66 @@ const ALLOWED_TYPES = {
   video: /^video\//,
   asset: /^(image|audio|video)\//,
 };
+const AUDIO_MAX_BYTES = 100 * 1024 * 1024;
+const AUDIO_ALLOWED_MIME = new Set(['audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a']);
+const AUDIO_ALLOWED_EXT = /\.(mp3|m4a)$/i;
+function uploadKindForField(fieldname) {
+  return /^audio(_(zh|ja|en))?$/.test(fieldname) ? 'audio' : fieldname;
+}
+function isAllowedAudioFile({ mimetype, originalname, contentType, name }) {
+  const type = String(mimetype || contentType || '').toLowerCase();
+  const filename = String(originalname || name || '');
+  return AUDIO_ALLOWED_MIME.has(type) && AUDIO_ALLOWED_EXT.test(filename);
+}
 function fileFilter(req, file, cb) {
-  const pattern = ALLOWED_TYPES[file.fieldname];
+  const kind = uploadKindForField(file.fieldname);
+  if (kind === 'audio' && !isAllowedAudioFile(file)) {
+    return cb(new Error(`音频仅支持 mp3/m4a：${file.originalname || file.mimetype}`));
+  }
+  const pattern = ALLOWED_TYPES[kind];
   if (!pattern) return cb(null, true);
   if (pattern.test(file.mimetype)) return cb(null, true);
-  cb(new Error(`不支持的文件类型（${file.fieldname}）：${file.mimetype}`));
+  cb(new Error(`不支持的文件类型（${kind}）：${file.mimetype}`));
 }
 const upload = multer({ storage, fileFilter, limits: { fileSize: 500 * 1024 * 1024 } }); // 500MB
+function cleanupUploadedFiles(req) {
+  const files = req.files || {};
+  Object.values(files).flat().forEach((file) => {
+    if (file && file.path) fs.promises.unlink(file.path).catch(() => {});
+  });
+}
+function validateAudioUploadRequest(req, res, next) {
+  const files = req.files || {};
+  const audioFiles = [];
+  Object.entries(files).forEach(([field, list]) => {
+    if (/^audio(_(zh|ja|en))?$/.test(field)) audioFiles.push(...(list || []));
+  });
+  const directAudioUrls = CONTENT_LANGS
+    .map((lang) => String((req.body && req.body[`audioUrl_${lang}`]) || '').trim())
+    .filter(Boolean);
+  if (req.body && req.body.audioUrl) directAudioUrls.push(String(req.body.audioUrl).trim());
+  if (audioFiles.length + directAudioUrls.length > 3) {
+    cleanupUploadedFiles(req);
+    return res.status(400).send('每个章节最多上传 3 个音频文件（中文、日语、英语各 1 个）。');
+  }
+  for (const file of audioFiles) {
+    if (file.size > AUDIO_MAX_BYTES) {
+      cleanupUploadedFiles(req);
+      return res.status(400).send('音频文件过大，单个音频不能超过 100MB。');
+    }
+    if (!isAllowedAudioFile(file)) {
+      cleanupUploadedFiles(req);
+      return res.status(400).send('音频仅支持 mp3/m4a 格式。');
+    }
+  }
+  for (const url of directAudioUrls) {
+    if (!AUDIO_ALLOWED_EXT.test(url.split('?')[0])) {
+      cleanupUploadedFiles(req);
+      return res.status(400).send('音频仅支持 mp3/m4a 格式。');
+    }
+  }
+  next();
+}
 async function persistUploadedMedia(req, res, next) {
   try {
     await mediaStorage.persistRequestFiles(req);
@@ -97,6 +151,8 @@ app.use(labels.middleware());
 app.use(csrf.middleware());
 app.use((req, res, next) => {
   res.locals.baseUrl = BASE_URL;
+  res.locals.workTitle = (work) => resolveWorkTitle(work, res.locals.lang);
+  res.locals.workSynopsis = (work) => resolveWorkSynopsis(work, res.locals.lang);
   next();
 });
 
@@ -140,6 +196,8 @@ const {
   canAccess,
   CONTENT_LANGS,
   CONTENT_LANG_LABELS,
+  resolveWorkTitle,
+  resolveWorkSynopsis,
   textMapForChapter,
   availableTextLangs,
   resolveChapterText,
@@ -149,6 +207,18 @@ const {
 } = content;
 
 // ---------- 工具函数 ----------
+function nextChapterIndex(workId) {
+  const indexes = allChaptersOf(workId)
+    .map((c) => Number(c.index))
+    .filter((n) => Number.isFinite(n));
+  return indexes.length ? Math.max(...indexes) + 1 : 0;
+}
+
+function chapterIndexFromBody(value, workId) {
+  const parsed = parseInt(value, 10);
+  return Number.isFinite(parsed) ? parsed : nextChapterIndex(workId);
+}
+
 function textBodyFromRequest(body, fallbackLang) {
   const texts = {};
   CONTENT_LANGS.forEach((lang) => {
@@ -168,6 +238,21 @@ function localizedTextMapFromBody(body, prefix, maxLen) {
     out[lang] = String(body[`${prefix}_${lang}`] || '').trim().slice(0, maxLen);
   });
   return out;
+}
+
+function workLocalizedFieldsFromBody(body, fallbackLang) {
+  const titleTexts = localizedTextMapFromBody(body, 'title', 120);
+  const synopsisTexts = localizedTextMapFromBody(body, 'synopsis', 2000);
+  const legacyTitle = String(body.title || '').trim();
+  const legacySynopsis = String(body.synopsis || '').trim();
+  const lang = CONTENT_LANGS.includes(fallbackLang) ? fallbackLang : 'zh';
+  if (legacyTitle && !CONTENT_LANGS.some((l) => titleTexts[l])) titleTexts[lang] = legacyTitle.slice(0, 120);
+  if (legacySynopsis && !CONTENT_LANGS.some((l) => synopsisTexts[l])) synopsisTexts[lang] = legacySynopsis.slice(0, 2000);
+  return { titleTexts, synopsisTexts };
+}
+
+function primaryWorkText(texts, preferredLang) {
+  return pickLocalizedText(texts, preferredLang);
 }
 
 function pickLocalizedText(texts, lang) {
@@ -689,14 +774,16 @@ app.get('/work/:slug', (req, res) => {
     resumeChapter = getResumeChapter(work.id, req.user.id);
   }
   const workNoindex = ['draft', 'unlisted'].includes(work.status);
+  const displayTitle = resolveWorkTitle(work, res.locals.lang);
+  const displaySynopsis = resolveWorkSynopsis(work, res.locals.lang);
   res.render('work', {
-    work, chapters, rating, inLibrary, canAccess, resumeChapter, chapterHasAudioBook, chapterHasShortVideo,
+    work, displayTitle, displaySynopsis, chapters, rating, inLibrary, canAccess, resumeChapter, chapterHasAudioBook, chapterHasShortVideo,
     author, isWorkFollowed, isAuthorFollowed,
     workFollowerCount: workFollowerCount(d, work.id),
     authorFollowerCount: author ? authorFollowerCount(d, author.id) : 0,
     availableTextLangs, contentLangLabels: CONTENT_LANG_LABELS,
-    pageTitle: work.title + ' · 物語ライブラリ',
-    metaDesc: (work.synopsis || '').slice(0, 160),
+    pageTitle: displayTitle + ' · 物語ライブラリ',
+    metaDesc: (displaySynopsis || '').slice(0, 160),
     ogImage: work.cover ? BASE_URL + work.cover : '',
     ogType: 'book',
     canonical: BASE_URL + '/work/' + work.slug,
@@ -741,8 +828,8 @@ app.get('/chapter/:id', (req, res) => {
   const prev = list[idx - 1] || null;
   const next = list[idx + 1] || null;
   const access = canAccess(ch, req.user);
-  const resolvedText = resolveChapterText(ch, res.locals.lang, req.query.contentLang);
-  const resolvedAudio = resolveChapterAudio(ch, res.locals.lang, req.query.contentLang);
+  const resolvedText = resolveChapterText(ch, res.locals.lang);
+  const resolvedAudio = resolveChapterAudio(ch, res.locals.lang);
 
   let textProgress = 0, mediaProgress = 0;
   if (req.user) {
@@ -757,10 +844,22 @@ app.get('/chapter/:id', (req, res) => {
     }
   }
   const textHtml = resolvedText.text ? marked.parse(resolvedText.text) : '';
+  let audioTranscriptHtml = '';
+  let activeAudioTimeline = null;
+  if (resolvedText.selectedLang && resolvedText.selectedLang === resolvedAudio.selectedLang && resolvedText.text) {
+    const timeline = audioTimeline.timelineForChapter(ch, resolvedAudio.selectedLang);
+    if (audioTimeline.isTimelineCurrent(timeline, resolvedText.text, resolvedAudio.url)) {
+      const rendered = audioTimeline.renderMarkdownWithBlocks(resolvedText.text);
+      audioTranscriptHtml = rendered.html;
+      activeAudioTimeline = timeline;
+    }
+  }
   res.render('chapter', {
     work, ch, prev, next, access, textHtml, textProgress, mediaProgress,
     contentLang: resolvedText,
     chapterAudio: resolvedAudio,
+    audioTranscriptHtml,
+    audioTimeline: activeAudioTimeline,
     contentLangLabels: CONTENT_LANG_LABELS,
     chapterNum: idx + 1, chapterTotal: list.length,
     pageTitle: ch.title + ' · ' + work.title,
@@ -791,6 +890,15 @@ app.post('/api/progress', auth.requireLogin, csrf.protect, (req, res) => {
 app.post('/api/uploads/presign', auth.requireApprovedAuthor, csrf.protect, async (req, res) => {
   try {
     const { kind, contentType, originalName } = req.body || {};
+    const size = Number(req.body && req.body.size ? req.body.size : 0);
+    if (kind === 'audio') {
+      if (size > AUDIO_MAX_BYTES) {
+        return res.status(400).json({ ok: false, error: '音频文件过大，单个音频不能超过 100MB。' });
+      }
+      if (!isAllowedAudioFile({ contentType, name: originalName })) {
+        return res.status(400).json({ ok: false, error: '音频仅支持 mp3/m4a 格式。' });
+      }
+    }
     const pattern = ALLOWED_TYPES[kind] || ALLOWED_TYPES.asset;
     if (!contentType || !pattern.test(contentType)) {
       return res.status(400).json({ ok: false, error: `不支持的文件类型（${kind || 'asset'}）：${contentType || ''}` });
@@ -1394,7 +1502,20 @@ app.get('/author', auth.requireApprovedAuthor, (req, res) => {
       pendingRevisions: (d.contentRevisions || []).filter((r) => r.status === 'pending').length,
     }
     : authorMetrics(d, req.user.id);
-  res.render('author/dashboard', { works: authorWorks, chaptersOf: allChaptersOf, workStatsById, authorSummary, noindex: true });
+  const pendingRevisionsByChapter = {};
+  (d.contentRevisions || [])
+    .filter((r) => r.status === 'pending')
+    .forEach((r) => { pendingRevisionsByChapter[r.chapterId] = r; });
+  res.render('author/dashboard', {
+    works: authorWorks,
+    chaptersOf: allChaptersOf,
+    workStatsById,
+    authorSummary,
+    pendingRevisionsByChapter,
+    availableTextLangs,
+    availableAudioLangs,
+    noindex: true,
+  });
 });
 
 app.post('/author/work/:id/submit', auth.requireApprovedAuthor, csrf.protect, (req, res) => {
@@ -1425,12 +1546,15 @@ app.post('/author/work', auth.requireApprovedAuthor, upload.single('cover'), csr
   const canNovel = canAuthorUploadNovel(req.user);
   const canVideo = canAuthorUploadVideo(req.user);
   const formCtx = { error: null, noindex: true, canUploadNovel: canNovel, canUploadVideo: canVideo };
-  const { title, slug, genre, synopsis } = req.body;
+  const { slug, genre } = req.body;
   const trimSlug = (slug || '').trim();
+  const newLang = ['zh', 'ja', 'en'].includes(req.body.lang) ? req.body.lang : 'ja';
+  const localized = workLocalizedFieldsFromBody(req.body, newLang);
+  const title = primaryWorkText(localized.titleTexts, newLang);
+  const synopsis = primaryWorkText(localized.synopsisTexts, newLang);
   if (!title || !trimSlug) return res.render('author/work-new', { ...formCtx, error: '标题和 slug 必填' });
   if (!/^[a-z0-9][a-z0-9\-_]*$/.test(trimSlug)) return res.render('author/work-new', { ...formCtx, error: 'slug 只能含小写字母、数字、连字符' });
   if (d.works.some((w) => w.slug === trimSlug)) return res.render('author/work-new', { ...formCtx, error: 'slug 已被占用，请换一个' });
-  const newLang = ['zh', 'ja', 'en'].includes(req.body.lang) ? req.body.lang : 'ja';
   // 作品类型受作者权限约束：只能创建自己有权上传的类型
   const allowedTypes = [];
   if (canNovel) allowedTypes.push('novel');
@@ -1443,8 +1567,10 @@ app.post('/author/work', auth.requireApprovedAuthor, upload.single('cover'), csr
     slug: trimSlug,
     type,
     title,
+    titleTexts: localized.titleTexts,
     genre: genre || '',
-    synopsis: synopsis || '',
+    synopsis,
+    synopsisTexts: localized.synopsisTexts,
     lang: newLang,
     cover: req.file ? (req.file.url || mediaStorage.localUrl(req.file)) : coverDirect,
     status: 'draft',
@@ -1473,18 +1599,24 @@ app.post('/author/work/:id/edit', auth.requireApprovedAuthor, upload.single('cov
   const work = d.works.find((w) => w.id === req.params.id && authorOwnsWork(req.user, w));
   if (!work) return res.status(404).send('作品不存在或无权访问');
   if (!['draft', 'pending_review', 'serializing', 'completed'].includes(work.status)) return res.status(403).send('作品状态不支持作者直接修改');
-  const { title, slug, genre, synopsis } = req.body;
+  const { slug, genre } = req.body;
   const trimSlug = (slug || '').trim();
+  const newLang = ['zh', 'ja', 'en'].includes(req.body.lang) ? req.body.lang : (work.lang || 'ja');
+  const localized = workLocalizedFieldsFromBody(req.body, newLang);
+  const title = primaryWorkText(localized.titleTexts, newLang);
+  const synopsis = primaryWorkText(localized.synopsisTexts, newLang);
   if (!title || !trimSlug) return res.render('author/work-edit', { work, error: '标题和 slug 必填', noindex: true });
   if (!/^[a-z0-9][a-z0-9\-_]*$/.test(trimSlug)) return res.render('author/work-edit', { work, error: 'slug 只能含小写字母、数字、连字符', noindex: true });
   if (d.works.some((w) => w.slug === trimSlug && w.id !== work.id)) {
     return res.render('author/work-edit', { work, error: 'slug 已被其他作品占用', noindex: true });
   }
   work.title = title;
+  work.titleTexts = localized.titleTexts;
   work.slug = trimSlug;
   work.genre = genre || '';
-  work.synopsis = synopsis || '';
-  if (['zh', 'ja', 'en'].includes(req.body.lang)) work.lang = req.body.lang;
+  work.synopsis = synopsis;
+  work.synopsisTexts = localized.synopsisTexts;
+  work.lang = newLang;
   if (req.file) {
     work.cover = req.file.url || mediaStorage.localUrl(req.file);
     addAsset(d, req.file, `${work.title} 封面`, 'work', work.id);
@@ -1523,12 +1655,13 @@ app.get('/author/work/:id/chapter/new', auth.requireApprovedAuthor, (req, res) =
   const work = d.works.find((w) => w.id === req.params.id && authorOwnsWork(req.user, w));
   if (!work) return res.status(404).send('作品不存在或无权访问');
   if (!['draft', 'pending_review', 'serializing', 'completed'].includes(work.status)) return res.status(403).send('作品状态不支持上传章节');
-  res.render('author/chapter-new', { work, error: null, canUploadNovel: canAuthorUploadNovel(req.user), canUploadVideo: canAuthorUploadVideo(req.user), noindex: true });
+  res.render('author/chapter-new', { work, error: null, nextIndex: nextChapterIndex(work.id), canUploadNovel: canAuthorUploadNovel(req.user), canUploadVideo: canAuthorUploadVideo(req.user), noindex: true });
 });
 
 app.post('/author/work/:id/chapter',
   auth.requireApprovedAuthor,
   upload.fields([...AUDIO_UPLOAD_FIELDS, { name: 'audio', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'images', maxCount: 8 }]),
+  validateAudioUploadRequest,
   csrf.protect,
   persistUploadedMedia,
   (req, res) => {
@@ -1548,13 +1681,13 @@ app.post('/author/work/:id/chapter',
     const hasAudio = canNovel && Object.values(audioUrls).some(Boolean);
     const hasVideo = canVideo && (!!files.video || !!videoUrlDirect);
     if (!canNovel && !hasVideo) {
-      return res.render('author/chapter-new', { work, error: '视频作者需要上传短视频文件', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
+      return res.render('author/chapter-new', { work, error: '视频作者需要上传短视频文件', nextIndex: chapterIndexFromBody(req.body.index, work.id), canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
     }
     if (!canVideo && (files.video || req.body.videoUrl)) {
-      return res.render('author/chapter-new', { work, error: '当前作者类型不能上传视频', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
+      return res.render('author/chapter-new', { work, error: '当前作者类型不能上传视频', nextIndex: chapterIndexFromBody(req.body.index, work.id), canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
     }
     if (!canNovel && (hasTextInRequest(req.body) || files.audio || hasAudioInRequest(req) || files.images || req.body.audioUrl)) {
-      return res.render('author/chapter-new', { work, error: '当前作者类型不能上传小说/有声内容', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
+      return res.render('author/chapter-new', { work, error: '当前作者类型不能上传小说/有声内容', nextIndex: chapterIndexFromBody(req.body.index, work.id), canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
     }
     const title = req.body.title || '未命名内容';
     const audioUrl = primaryAudioUrl(audioUrls, work.lang);
@@ -1565,7 +1698,7 @@ app.post('/author/work/:id/chapter',
     const chapter = {
       id: db.id(),
       workId: work.id,
-      index: parseInt(req.body.index, 10) || allChaptersOf(work.id).length,
+      index: chapterIndexFromBody(req.body.index, work.id),
       title,
       access: 'FREE',
       variants: { text, texts, audioUrl, audioUrls, videoUrl, imageUrls },
@@ -1594,10 +1727,32 @@ app.get('/author/chapter/:id/edit', auth.requireApprovedAuthor, (req, res) => {
   const work = d.works.find((w) => w.id === ch.workId && authorOwnsWork(req.user, w));
   if (!work) return res.status(404).send('作品不存在或无权访问');
   if (!['draft', 'pending_review', 'serializing', 'completed'].includes(work.status)) return res.status(403).send('作品状态不支持编辑章节');
+  const editingPublished = ['serializing', 'completed'].includes(work.status);
+  const existingRevision = editingPublished
+    ? ((d.contentRevisions || []).find((r) => r.chapterId === ch.id && r.authorId === req.user.id && r.status === 'pending') || null)
+    : null;
+  const formChapter = existingRevision
+    ? {
+        ...ch,
+        title: existingRevision.patch.title || ch.title,
+        index: !isNaN(existingRevision.patch.index) ? existingRevision.patch.index : ch.index,
+        variants: {
+          ...(ch.variants || {}),
+          text: existingRevision.patch.text !== undefined ? existingRevision.patch.text : ch.variants.text,
+          texts: existingRevision.patch.texts || ch.variants.texts,
+          audioUrl: existingRevision.patch.audioUrl !== undefined ? existingRevision.patch.audioUrl : ch.variants.audioUrl,
+          audioUrls: existingRevision.patch.audioUrls || ch.variants.audioUrls,
+          videoUrl: existingRevision.patch.videoUrl !== undefined ? existingRevision.patch.videoUrl : ch.variants.videoUrl,
+          imageUrls: Array.isArray(existingRevision.patch.imageUrls) ? existingRevision.patch.imageUrls : ch.variants.imageUrls,
+        },
+      }
+    : ch;
   res.render('author/chapter-edit', {
     work,
-    ch,
-    audioUrls: audioMapForChapter(ch),
+    ch: formChapter,
+    audioUrls: audioMapForChapter(formChapter),
+    editingPublished,
+    existingRevision,
     error: null,
     canUploadNovel: canAuthorUploadNovel(req.user),
     canUploadVideo: canAuthorUploadVideo(req.user),
@@ -1605,9 +1760,78 @@ app.get('/author/chapter/:id/edit', auth.requireApprovedAuthor, (req, res) => {
   });
 });
 
+app.get('/author/chapter/:id/audio-timeline', auth.requireApprovedAuthor, (req, res) => {
+  const d = db.read();
+  const ch = d.chapters.find((c) => c.id === req.params.id);
+  if (!ch) return res.status(404).send('章节不存在');
+  const work = d.works.find((w) => w.id === ch.workId && authorOwnsWork(req.user, w));
+  if (!work) return res.status(404).send('作品不存在或无权访问');
+
+  const texts = textMapForChapter(ch);
+  const audioUrls = audioMapForChapter(ch);
+  const availableLangs = CONTENT_LANGS.filter((lang) => texts[lang] && audioUrls[lang]);
+  if (!availableLangs.length) {
+    return res.status(400).send('需要先上传同一语言的正文和音频');
+  }
+  const requestedLang = CONTENT_LANGS.includes(req.query.lang) ? req.query.lang : '';
+  const lang = availableLangs.includes(requestedLang) ? requestedLang : availableLangs[0];
+  const blocks = audioTimeline.markdownBlocks(texts[lang]);
+  const savedTimeline = audioTimeline.timelineForChapter(ch, lang);
+  const timelineCurrent = audioTimeline.isTimelineCurrent(savedTimeline, texts[lang], audioUrls[lang]);
+
+  res.render('author/audio-timeline', {
+    work,
+    ch,
+    lang,
+    availableLangs,
+    contentLangLabels: CONTENT_LANG_LABELS,
+    audioUrl: audioUrls[lang],
+    blocks,
+    timeline: timelineCurrent ? savedTimeline : null,
+    timelineStale: !!savedTimeline && !timelineCurrent,
+    saved: req.query.saved === '1',
+    error: null,
+    noindex: true,
+  });
+});
+
+app.post('/author/chapter/:id/audio-timeline', auth.requireApprovedAuthor, csrf.protect, (req, res) => {
+  const d = db.read();
+  const ch = d.chapters.find((c) => c.id === req.params.id);
+  if (!ch) return res.status(404).send('章节不存在');
+  const work = d.works.find((w) => w.id === ch.workId && authorOwnsWork(req.user, w));
+  if (!work) return res.status(404).send('作品不存在或无权访问');
+
+  const lang = CONTENT_LANGS.includes(req.body.lang) ? req.body.lang : '';
+  const texts = textMapForChapter(ch);
+  const audioUrls = audioMapForChapter(ch);
+  if (!lang || !texts[lang] || !audioUrls[lang]) return res.status(400).send('语言正文或音频不存在');
+
+  try {
+    const blocks = audioTimeline.markdownBlocks(texts[lang]);
+    const parsed = JSON.parse(req.body.cuesJson || '[]');
+    const cues = audioTimeline.validateCues(parsed, blocks);
+    ch.variants.audioCues = ch.variants.audioCues || {};
+    ch.variants.audioCues[lang] = {
+      sourceTextHash: audioTimeline.hashText(texts[lang]),
+      audioUrl: audioUrls[lang],
+      cues,
+      updatedAt: Date.now(),
+      updatedBy: req.user.id,
+    };
+    ch.updatedAt = Date.now();
+    logAudit(d, req, 'author.audioTimeline.update', 'chapter', ch.id, ch.title, `lang=${lang}; cues=${cues.length}`);
+    db.write(d);
+    res.redirect(`/author/chapter/${ch.id}/audio-timeline?lang=${lang}&saved=1`);
+  } catch (err) {
+    res.status(400).send(err.message || '时间轴保存失败');
+  }
+});
+
 app.post('/author/chapter/:id/edit',
   auth.requireApprovedAuthor,
   upload.fields([...AUDIO_UPLOAD_FIELDS, { name: 'audio', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'images', maxCount: 8 }]),
+  validateAudioUploadRequest,
   csrf.protect,
   persistUploadedMedia,
   (req, res) => {
@@ -1622,14 +1846,74 @@ app.post('/author/chapter/:id/edit',
     const canVideo = canAuthorUploadVideo(req.user);
     const files = req.files || {};
     const { title, index, clearVideo, clearImages } = req.body;
+    const editingPublished = ['serializing', 'completed'].includes(work.status);
+    const existingRevision = editingPublished
+      ? ((d.contentRevisions || []).find((r) => r.chapterId === ch.id && r.authorId === req.user.id && r.status === 'pending') || null)
+      : null;
+    const renderEditError = (error) => res.render('author/chapter-edit', {
+      work,
+      ch,
+      audioUrls: audioMapForChapter(ch),
+      editingPublished,
+      existingRevision,
+      error,
+      canUploadNovel: canNovel,
+      canUploadVideo: canVideo,
+      noindex: true,
+    });
     if (!title) {
-      return res.render('author/chapter-edit', { work, ch, error: '标题必填', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
+      return renderEditError('标题必填');
     }
     if (!canVideo && (files.video || req.body.videoUrl)) {
-      return res.render('author/chapter-edit', { work, ch, error: '当前作者类型不能上传视频', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
+      return renderEditError('当前作者类型不能上传视频');
     }
     if (!canNovel && (hasTextInRequest(req.body) || files.audio || hasAudioInRequest(req) || req.body.audioUrl || files.images || CONTENT_LANGS.some((lang) => req.body[`clearAudio_${lang}`] === '1') || clearImages === '1')) {
-      return res.render('author/chapter-edit', { work, ch, error: '当前作者类型不能编辑小说/有声内容', canUploadNovel: canNovel, canUploadVideo: canVideo, noindex: true });
+      return renderEditError('当前作者类型不能编辑小说/有声内容');
+    }
+
+    if (editingPublished) {
+      const parsedIndex = parseInt(index, 10);
+      const texts = canNovel ? textBodyFromRequest(req.body, work.lang) : ((ch.variants && ch.variants.texts) || {});
+      const revisionAudioUrls = canNovel ? audioUrlsFromRequest(req, audioMapForChapter(ch)) : audioMapForChapter(ch);
+      const baseImageUrls = Array.isArray(ch.variants.imageUrls) ? ch.variants.imageUrls.slice() : [];
+      const appendedImageUrls = canNovel && files.images && files.images.length
+        ? files.images.map((f) => f.url || mediaStorage.localUrl(f))
+        : [];
+      const imageUrls = canNovel
+        ? (clearImages === '1' ? [] : baseImageUrls.concat(appendedImageUrls))
+        : baseImageUrls;
+      const videoUrl = canVideo && files.video
+        ? (files.video[0].url || mediaStorage.localUrl(files.video[0]))
+        : (canVideo && req.body.videoUrl ? req.body.videoUrl : (canVideo && clearVideo === '1' ? '' : ch.variants.videoUrl));
+      const revision = {
+        id: db.id(),
+        authorId: req.user.id,
+        authorName: req.user.name,
+        workId: work.id,
+        chapterId: ch.id,
+        status: 'pending',
+        note: (req.body.note || '').trim(),
+        patch: {
+          title,
+          index: isNaN(parsedIndex) ? ch.index : parsedIndex,
+          text: canNovel ? primaryTextFromMap(texts, work.lang) : ch.variants.text,
+          texts,
+          audioUrl: primaryAudioUrl(revisionAudioUrls, work.lang),
+          audioUrls: revisionAudioUrls,
+          videoUrl,
+          imageUrls,
+        },
+        createdAt: Date.now(),
+      };
+      d.contentRevisions = (d.contentRevisions || []).filter((r) => !(r.chapterId === ch.id && r.authorId === req.user.id && r.status === 'pending'));
+      d.contentRevisions.unshift(revision);
+      if (canNovel) addAudioAssetsFromRequest(d, req, `${ch.title} 改稿`, 'revision', revision.id);
+      if (canVideo && files.video) addAsset(d, files.video[0], `${ch.title} 改稿视频`, 'revision', revision.id);
+      else if (canVideo && req.body.videoUrl) addAssetUrl(d, 'video', req.body.videoUrl, `${ch.title} 改稿视频`, 'revision', revision.id);
+      if (canNovel && files.images) files.images.forEach((f, i) => addAsset(d, f, `${ch.title} 改稿配图 ${i + 1}`, 'revision', revision.id));
+      logAudit(d, req, 'author.revision.submit', 'contentRevision', revision.id, ch.title, `work=${work.title}; source=edit`);
+      db.write(d);
+      return res.redirect('/author');
     }
 
     ch.title = title;
@@ -1690,28 +1974,13 @@ app.post('/author/chapter/:id/delete', auth.requireApprovedAuthor, csrf.protect,
 });
 
 app.get('/author/chapter/:id/revision/new', auth.requireApprovedAuthor, (req, res) => {
-  const d = db.read();
-  const ch = d.chapters.find((c) => c.id === req.params.id);
-  if (!ch) return res.status(404).send('章节不存在');
-  const work = d.works.find((w) => w.id === ch.workId && authorOwnsWork(req.user, w));
-  if (!work) return res.status(404).send('作品不存在或无权访问');
-  if (!['serializing', 'completed'].includes(work.status)) return res.status(403).send('只有已发布内容需要提交改稿申请');
-  const existing = (d.contentRevisions || []).find((r) => r.chapterId === ch.id && r.authorId === req.user.id && r.status === 'pending') || null;
-  res.render('author/revision-new', {
-    work,
-    ch,
-    audioUrls: audioMapForChapter(ch),
-    existing,
-    error: null,
-    canUploadNovel: canAuthorUploadNovel(req.user),
-    canUploadVideo: canAuthorUploadVideo(req.user),
-    noindex: true
-  });
+  res.redirect(`/author/chapter/${req.params.id}/edit`);
 });
 
 app.post('/author/chapter/:id/revision',
   auth.requireApprovedAuthor,
   upload.fields([...AUDIO_UPLOAD_FIELDS, { name: 'audio', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'images', maxCount: 8 }]),
+  validateAudioUploadRequest,
   csrf.protect,
   persistUploadedMedia,
   (req, res) => {
@@ -2165,16 +2434,19 @@ app.post('/admin/authors/:id/reject', auth.requireAdmin, csrf.protect, (req, res
 app.get('/admin/work/new', auth.requireAdmin, (req, res) => res.render('admin/work-new', { error: null }));
 app.post('/admin/work', auth.requireAdmin, upload.single('cover'), csrf.protect, persistUploadedMedia, (req, res) => {
   const d = db.read();
-  const { title, slug, genre, synopsis, status, authorId, authorName } = req.body;
+  const { slug, genre, status, authorId, authorName } = req.body;
   const trimSlug = (slug || '').trim();
+  const newLang = ['zh', 'ja', 'en'].includes(req.body.lang) ? req.body.lang : 'ja';
+  const localized = workLocalizedFieldsFromBody(req.body, newLang);
+  const title = primaryWorkText(localized.titleTexts, newLang);
+  const synopsis = primaryWorkText(localized.synopsisTexts, newLang);
   if (!title || !trimSlug) return res.render('admin/work-new', { error: '标题和 slug 必填' });
   if (!/^[a-z0-9][a-z0-9\-_]*$/.test(trimSlug)) return res.render('admin/work-new', { error: 'slug 只能含小写字母、数字、连字符' });
   if (d.works.some((w) => w.slug === trimSlug)) return res.render('admin/work-new', { error: 'slug 已被占用，请换一个' });
-  const newLang = ['zh', 'ja', 'en'].includes(req.body.lang) ? req.body.lang : 'ja';
   const coverDirect = req.body.coverUrl || '';
   const work = {
     id: db.id(), slug: trimSlug, type: ['novel', 'video'].includes(req.body.type) ? req.body.type : 'novel',
-    title, genre: genre || '', synopsis: synopsis || '',
+    title, titleTexts: localized.titleTexts, genre: genre || '', synopsis, synopsisTexts: localized.synopsisTexts,
     lang: newLang,
     cover: req.file ? (req.file.url || mediaStorage.localUrl(req.file)) : coverDirect,
     status: ['draft', 'serializing', 'completed', 'unlisted'].includes(status) ? status : 'draft',
@@ -2193,10 +2465,11 @@ app.post('/admin/work', auth.requireAdmin, upload.single('cover'), csrf.protect,
 app.get('/admin/work/:id/chapter/new', auth.requireAdmin, (req, res) => {
   const work = findWork(req.params.id);
   if (!work) return res.status(404).send('作品不存在');
-  res.render('admin/chapter-new', { work, error: null });
+  res.render('admin/chapter-new', { work, error: null, nextIndex: nextChapterIndex(work.id) });
 });
 app.post('/admin/work/:id/chapter', auth.requireAdmin,
   upload.fields([...AUDIO_UPLOAD_FIELDS, { name: 'audio', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'images', maxCount: 8 }]),
+  validateAudioUploadRequest,
   csrf.protect,
   persistUploadedMedia,
   (req, res) => {
@@ -2212,7 +2485,7 @@ app.post('/admin/work/:id/chapter', auth.requireAdmin,
     const audioUrls = audioUrlsFromRequest(req);
     const chapter = {
       id: db.id(), workId: work.id,
-      index: parseInt(index, 10) || allChaptersOf(work.id).length,
+      index: chapterIndexFromBody(index, work.id),
       title: title || '未命名章节',
       access: ['FREE', 'LOGIN', 'PAID'].includes(access) ? access : 'FREE',
       variants: {
@@ -2256,6 +2529,7 @@ app.get('/admin/chapter/:id/edit', auth.requireAdmin, (req, res) => {
 
 app.post('/admin/chapter/:id/edit', auth.requireAdmin,
   upload.fields([...AUDIO_UPLOAD_FIELDS, { name: 'audio', maxCount: 1 }, { name: 'video', maxCount: 1 }, { name: 'images', maxCount: 8 }]),
+  validateAudioUploadRequest,
   csrf.protect,
   persistUploadedMedia,
   (req, res) => {
@@ -2309,20 +2583,26 @@ app.post('/admin/work/:id/edit', auth.requireAdmin, upload.single('cover'), csrf
   const d = db.read();
   const work = d.works.find((w) => w.id === req.params.id);
   if (!work) return res.status(404).send('作品不存在');
-  const { title, slug, genre, synopsis, status } = req.body;
+  const { slug, genre, status } = req.body;
   const trimSlug = (slug || '').trim();
+  const newLang = ['zh', 'ja', 'en'].includes(req.body.lang) ? req.body.lang : (work.lang || 'ja');
+  const localized = workLocalizedFieldsFromBody(req.body, newLang);
+  const title = primaryWorkText(localized.titleTexts, newLang);
+  const synopsis = primaryWorkText(localized.synopsisTexts, newLang);
   if (!title || !trimSlug) return res.render('admin/work-edit', { work, error: '标题和 slug 必填' });
   if (!/^[a-z0-9][a-z0-9\-_]*$/.test(trimSlug)) return res.render('admin/work-edit', { work, error: 'slug 只能含小写字母、数字、连字符' });
   if (d.works.some((w) => w.slug === trimSlug && w.id !== work.id)) {
     return res.render('admin/work-edit', { work, error: 'slug 已被其他作品占用' });
   }
   work.title = title;
+  work.titleTexts = localized.titleTexts;
   work.slug = trimSlug;
   work.genre = genre || '';
-  work.synopsis = synopsis || '';
+  work.synopsis = synopsis;
+  work.synopsisTexts = localized.synopsisTexts;
   if (['draft', 'pending_review', 'serializing', 'completed', 'unlisted'].includes(status)) work.status = status;
   if (['novel', 'video'].includes(req.body.type)) work.type = req.body.type;
-  if (['zh', 'ja', 'en'].includes(req.body.lang)) work.lang = req.body.lang;
+  work.lang = newLang;
   if (req.file) {
     work.cover = req.file.url || mediaStorage.localUrl(req.file);
     addAsset(d, req.file, `${work.title} 封面`, 'work', work.id);
