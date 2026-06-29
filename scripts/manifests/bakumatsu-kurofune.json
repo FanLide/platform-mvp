@@ -1,0 +1,41 @@
+{
+  "_comment": "故事A 幕末黑船 — 从第1章开始、没有序章，因此 chapters.firstIndex=1。",
+  "_comment_dir": "源目录使用相对 manifest 的路径，可在不同用户名的机器上复用。",
+
+  "work": {
+    "slug": "bakumatsu-kurofune",
+    "title": "幕末黑船",
+    "type": "novel",
+    "lang": "zh",
+    "genre": "历史穿越",
+    "synopsis": "现代社畜黑木隼人转生成幕末小藩的末流足轻，正撞上黑船来航前夜。他没有显赫身份，只能凭现代知识、基层执行力和对时代裂缝的判断，在炮舰外交、藩政改革与个人生存之间寻找出路。",
+    "cover": "",
+    "status": "serializing",
+    "authorEmail": "lidefan13@gmail.com",
+    "authorName": "Fence13"
+  },
+
+  "access": {
+    "rule": "first_n_free",
+    "n": 3,
+    "free": "FREE",
+    "rest": "LOGIN"
+  },
+
+  "chapters": {
+    "firstIndex": 1,
+    "sources": {
+      "zh": {
+        "dir": "../../../short-videos/历史穿越剧/故事A-幕末黑船/zh",
+        "filePattern": "^\\d+-第\\d+章-中文正文定稿\\.md$",
+        "h1Regex": "^#\\s*第\\s*(\\d+|[一二三四五六七八九十]+)\\s*章[\\s　：:]+(.+)$"
+      }
+    }
+  },
+
+  "meta": {
+    "defaultLang": "zh",
+    "supportedLangs": ["zh"],
+    "concurrency": 1
+  }
+}

@@ -26,7 +26,7 @@
 //   SEED_ADMIN_PASSWORD admin/author password            (falls back to ADMIN_PASSWORD)
 //   OPENAI_API_KEY      required only when --illustrate is set
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path';
@@ -116,7 +116,15 @@ function imageMime(path) {
   const ext = extname(path).toLowerCase();
   const types = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif' };
   const mime = types[ext];
-  if (!mime) throw new Error(`Unsupported cover type "${ext}". Use jpg, png, webp, gif, or avif.`);
+  if (!mime) throw new Error(`Unsupported image type "${ext}". Use jpg, png, webp, gif, or avif.`);
+  return mime;
+}
+
+function audioMime(path) {
+  const ext = extname(path).toLowerCase();
+  const types = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4' };
+  const mime = types[ext];
+  if (!mime) throw new Error(`Unsupported audio type "${ext}". Use mp3 or m4a.`);
   return mime;
 }
 
@@ -129,6 +137,11 @@ async function coverPart(manifest, manifestDir) {
   return { blob: new Blob([bytes], { type: imageMime(path) }), name: basename(path), path };
 }
 
+async function filePart(path, mime) {
+  const bytes = await readFile(path);
+  return { blob: new Blob([bytes], { type: mime }), name: basename(path), path };
+}
+
 // ---------- helpers ----------
 function fmtBytes(n) {
   if (n < 1024) return `${n}B`;
@@ -138,6 +151,92 @@ function fmtBytes(n) {
 
 function accessFor(i, rule) {
   return i < rule.n ? rule.free : rule.rest;
+}
+
+function firstCaptureAsIndex(fileName, pattern) {
+  const re = new RegExp(pattern);
+  const m = fileName.match(re);
+  if (!m) return null;
+  const raw = m.groups?.index || m[1];
+  if (raw === undefined) return null;
+  const n = parseInt(raw, 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+async function listMatchedFiles(dir, pattern, { optional = true, label = 'media' } = {}) {
+  try {
+    const entries = await readdir(dir, { withFileTypes: true });
+    return entries
+      .filter((entry) => entry.isFile() && firstCaptureAsIndex(entry.name, pattern) !== null)
+      .map((entry) => ({
+        path: join(dir, entry.name),
+        name: entry.name,
+        index: firstCaptureAsIndex(entry.name, pattern),
+      }))
+      .sort((a, b) => a.index - b.index || a.name.localeCompare(b.name));
+  } catch (e) {
+    if (e.code === 'ENOENT' && optional) {
+      console.log(`[media] ${label}: dir not found, skip (${dir})`);
+      return [];
+    }
+    throw e;
+  }
+}
+
+function mediaStats(mediaByIndex) {
+  let imageFiles = 0;
+  let audioFiles = 0;
+  for (const item of mediaByIndex.values()) {
+    imageFiles += item.images.length;
+    audioFiles += Object.values(item.audio || {}).filter(Boolean).length;
+  }
+  return { imageFiles, audioFiles };
+}
+
+async function resolveChapterMedia(manifest, manifestDir) {
+  const mediaByIndex = new Map();
+  const ensure = (index) => {
+    if (!mediaByIndex.has(index)) mediaByIndex.set(index, { images: [], audio: {} });
+    return mediaByIndex.get(index);
+  };
+
+  const imagesCfg = manifest.chapters?.images || manifest.media?.chapterImages;
+  if (imagesCfg?.dir && imagesCfg?.filePattern) {
+    const dir = resolveManifestPath(manifestDir, imagesCfg.dir);
+    const maxPerChapter = Math.min(parseInt(imagesCfg.maxPerChapter || 8, 10) || 8, 8);
+    console.log(`[media] images: dir=${dir}`);
+    const files = await listMatchedFiles(dir, imagesCfg.filePattern, {
+      optional: imagesCfg.optional !== false,
+      label: 'images',
+    });
+    for (const file of files) {
+      imageMime(file.path);
+      const bucket = ensure(file.index).images;
+      if (bucket.length < maxPerChapter) bucket.push(file.path);
+    }
+    console.log(`[media]   images: ${files.length} file(s), max ${maxPerChapter}/chapter`);
+  }
+
+  const audioSources = manifest.chapters?.audio?.sources || manifest.media?.chapterAudio?.sources;
+  if (audioSources && typeof audioSources === 'object') {
+    for (const [lang, cfg] of Object.entries(audioSources)) {
+      if (!cfg?.dir || !cfg?.filePattern) continue;
+      const dir = resolveManifestPath(manifestDir, cfg.dir);
+      console.log(`[media] audio ${lang}: dir=${dir}`);
+      const files = await listMatchedFiles(dir, cfg.filePattern, {
+        optional: cfg.optional !== false,
+        label: `audio ${lang}`,
+      });
+      for (const file of files) {
+        audioMime(file.path);
+        const bucket = ensure(file.index).audio;
+        if (!bucket[lang]) bucket[lang] = file.path;
+      }
+      console.log(`[media]   audio ${lang}: ${files.length} file(s)`);
+    }
+  }
+
+  return mediaByIndex;
 }
 
 // ---------- parse step ----------
@@ -190,9 +289,12 @@ async function parseAll(manifest, langMode, manifestDir) {
   }
 
   const merged = mergeByIndex(parsed, effectivePrimary);
-  console.log(`[parse] merged: ${merged.length} chapter(s), effective primary = ${effectivePrimary} (work.lang=${workLang})`);
+  const firstIndex = Number.isInteger(manifest.chapters?.firstIndex)
+    ? manifest.chapters.firstIndex
+    : 0;
+  console.log(`[parse] merged: ${merged.length} chapter(s), effective primary = ${effectivePrimary} (work.lang=${workLang}, firstIndex=${firstIndex})`);
 
-  const errors = validateChapters(merged, effectivePrimary);
+  const errors = validateChapters(merged, effectivePrimary, firstIndex);
   if (errors.length) {
     throw new Error(`Chapter validation failed:\n  - ${errors.join('\n  - ')}`);
   }
@@ -201,7 +303,7 @@ async function parseAll(manifest, langMode, manifestDir) {
 }
 
 // ---------- dry-run ----------
-function printDryRun(manifest, manifestDir, authorId, projected, parsed, effectivePrimary) {
+function printDryRun(manifest, manifestDir, authorId, projected, parsed, effectivePrimary, mediaByIndex) {
   const w = manifest.work;
   const rule = manifest.access;
 
@@ -223,6 +325,9 @@ function printDryRun(manifest, manifestDir, authorId, projected, parsed, effecti
   console.log('');
   console.log('Create mode:  new work only (existing slug will abort; no overwrite/delete)');
   console.log(`  cover:        ${w.cover ? resolveManifestPath(manifestDir, w.cover) : '(none)'}`);
+  const stats = mediaStats(mediaByIndex);
+  console.log(`  chapter images: ${stats.imageFiles} file(s)`);
+  console.log(`  chapter audio:  ${stats.audioFiles} file(s)`);
   console.log('');
   console.log(`Access: first ${rule.n} = ${rule.free}, rest = ${rule.rest}`);
   console.log('');
@@ -234,14 +339,20 @@ function printDryRun(manifest, manifestDir, authorId, projected, parsed, effecti
   console.log(`Chapters: ${projected.length} total`);
 
   const langs = Object.keys(parsed);
-  const header = `  #   access  title`.padEnd(60) + langs.map((l) => l.padEnd(8)).join('');
+  const header = `  #   access  title`.padEnd(60) + langs.map((l) => l.padEnd(8)).join('') + 'media';
   console.log(header);
   console.log('  ' + '-'.repeat(header.length - 2));
-  for (const c of projected) {
+  for (const [position, c] of projected.entries()) {
     const t = c.title.length > 30 ? c.title.slice(0, 30) + '…' : c.title;
-    const access = accessFor(c.index, rule);
+    const access = accessFor(position, rule);
     const cells = langs.map((l) => (c.texts[l] ? fmtBytes(c.texts[l].length) : '–'));
-    console.log(`  ${String(c.index).padStart(3)}  ${access.padEnd(6)} ${t.padEnd(36)} ${cells.map((s) => s.padEnd(8)).join('')}`);
+    const media = mediaByIndex.get(c.index) || { images: [], audio: {} };
+    const audioLangs = Object.keys(media.audio || {}).filter((lang) => media.audio[lang]);
+    const mediaText = [
+      media.images.length ? `${media.images.length} img` : '',
+      audioLangs.length ? `${audioLangs.join(',')} audio` : '',
+    ].filter(Boolean).join(' + ') || '–';
+    console.log(`  ${String(c.index).padStart(3)}  ${access.padEnd(6)} ${t.padEnd(36)} ${cells.map((s) => s.padEnd(8)).join('')}${mediaText}`);
   }
   console.log('');
 }
@@ -265,6 +376,7 @@ async function run() {
 
   // ---- 2. Parse all sources ----
   const { merged, parsed, effectivePrimary } = await parseAll(manifest, args.lang, manifestDir);
+  const mediaByIndex = await resolveChapterMedia(manifest, manifestDir);
 
   // ---- 3. Project to --lang subset ----
   const projected = projectTexts(merged, args.lang);
@@ -295,7 +407,7 @@ async function run() {
 
   // ---- 5. Dry-run prints and exits ----
   if (args.dryRun) {
-    printDryRun(manifest, manifestDir, authorId, projected, parsed, effectivePrimary);
+    printDryRun(manifest, manifestDir, authorId, projected, parsed, effectivePrimary, mediaByIndex);
     return;
   }
 
@@ -343,10 +455,10 @@ async function run() {
   let success = 0, failed = 0;
   const start = Date.now();
 
-  const queue = projected.slice();
+  const queue = projected.map((ch, position) => ({ ch, position }));
   async function worker() {
     while (queue.length) {
-      const ch = queue.shift();
+      const { ch, position } = queue.shift();
       const idx = success + failed + 1;
       try {
         // Resolve chapter texts, optionally inserting illustrations
@@ -377,7 +489,7 @@ async function run() {
         }
 
         const chCsrf = await getCsrfToken(env.baseUrl, jar, `/admin/work/${workId}/chapter/new`);
-        const access = accessFor(ch.index, manifest.access);
+        const access = accessFor(position, manifest.access);
         const fields = {
           _csrf: chCsrf,
           title: ch.title,
@@ -389,13 +501,26 @@ async function run() {
         for (const [lang, body] of Object.entries(chTexts)) {
           if (body) fields[`text_${lang}`] = body;
         }
-        const res = await postForm(
-          `${env.baseUrl}/admin/work/${workId}/chapter`,
-          fields,
-          { jar },
-        );
+        const media = mediaByIndex.get(ch.index) || { images: [], audio: {} };
+        const files = {};
+        if (media.images.length) {
+          files.images = await Promise.all(media.images.map((path) => filePart(path, imageMime(path))));
+        }
+        const audioLangs = args.lang === 'all' ? Object.keys(media.audio || {}) : [args.lang];
+        for (const lang of audioLangs) {
+          const path = media.audio?.[lang];
+          if (path) files[`audio_${lang}`] = await filePart(path, audioMime(path));
+        }
+        const hasFiles = Object.keys(files).length > 0;
+        const res = hasFiles
+          ? await postMultipart(`${env.baseUrl}/admin/work/${workId}/chapter`, fields, files, { jar })
+          : await postForm(`${env.baseUrl}/admin/work/${workId}/chapter`, fields, { jar });
         const ok = res.status === 302 || res.status === 303;
-        console.log(`  [${String(idx).padStart(2)}/${projected.length}] ${ok ? '✓' : '✗'} #${ch.index} ${ch.title} HTTP ${res.status}`);
+        const mediaSummary = [
+          files.images?.length ? `${files.images.length} img` : '',
+          Object.keys(files).filter((key) => key.startsWith('audio_')).length ? `${Object.keys(files).filter((key) => key.startsWith('audio_')).join(',')}` : '',
+        ].filter(Boolean).join(' + ');
+        console.log(`  [${String(idx).padStart(2)}/${projected.length}] ${ok ? '✓' : '✗'} #${ch.index} ${ch.title} HTTP ${res.status}${mediaSummary ? ` (${mediaSummary})` : ''}`);
         if (ok) success++; else { failed++; console.error('    body:', res.text.slice(0, 200)); }
       } catch (e) {
         failed++;
@@ -422,6 +547,7 @@ async function run() {
     authorId,
     workId,
     counts: { created: success, failed },
+    media: mediaStats(mediaByIndex),
     elapsedSeconds: parseFloat(elapsed),
   };
   const reportDir = join(PROJECT_ROOT, 'scripts', 'reports');

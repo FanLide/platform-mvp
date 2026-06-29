@@ -105,9 +105,12 @@ export async function postMultipart(url, fields, files = {}, { jar } = {}) {
     if (Array.isArray(value)) value.forEach((item) => body.append(key, String(item)));
     else body.append(key, String(value));
   }
-  for (const [key, file] of Object.entries(files || {})) {
-    if (!file) continue;
-    body.append(key, file.blob, file.name);
+  for (const [key, fileOrFiles] of Object.entries(files || {})) {
+    const list = Array.isArray(fileOrFiles) ? fileOrFiles : [fileOrFiles];
+    for (const file of list) {
+      if (!file) continue;
+      body.append(key, file.blob, file.name);
+    }
   }
 
   const res = await httpRequest(url, { method: 'POST', jar, body, redirect: 'manual' });

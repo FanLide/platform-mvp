@@ -31,10 +31,10 @@ export function parseChapterIndex(raw) {
 }
 
 // Parse a single chapter file. Returns [{ index, title, body }] (array — some files
-// contain multiple chapter H1s, e.g. `14-序章-第1章-…md` has both 序章 and 第一章).
+// contain multiple chapter headings, e.g. `14-序章-第1章-…md` has both 序章 and 第一章).
 //
-// Scans every H1 line in the file. Each match becomes a chapter. The body of each
-// chapter is the content between this H1 and the next H1 (or end of file). H1s that
+// Scans markdown heading lines in the file. Each match becomes a chapter. The body of each
+// chapter is the content between this heading and the next matched heading (or end of file). Headings that
 // don't match the chapter regex (e.g. `# 《本能寺、化学で覆す》第一卷　七日`) are
 // treated as work-title metadata and ignored.
 //
@@ -47,7 +47,7 @@ export async function parseChapterFile(filePath, h1Regex) {
   const matches = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (!line.startsWith('# ')) continue;
+    if (!line.startsWith('#')) continue;
     const m = line.match(re);
     if (m) matches.push({ line, lineIndex: i, text: m });
   }
@@ -137,10 +137,11 @@ export function mergeByIndex(sources, primaryLang) {
 }
 
 // Validate merged chapter list:
-//   - indices contiguous from 0..N-1, no duplicates
-//   - first index must be 0 (序章)
+//   - indices contiguous from firstIndex..firstIndex+N-1, no duplicates
+//   - first index defaults to 0 (序章), but manifests may set chapters.firstIndex=1
+//     for stories without a prologue.
 //   - primaryLang must have non-empty body for EVERY chapter
-export function validateChapters(merged, primaryLang) {
+export function validateChapters(merged, primaryLang, firstIndex = 0) {
   const errors = [];
   const seen = new Set();
   for (const c of merged) {
@@ -148,16 +149,17 @@ export function validateChapters(merged, primaryLang) {
     seen.add(c.index);
   }
   for (let i = 0; i < merged.length; i++) {
-    if (merged[i].index !== i) {
-      errors.push(`Index gap: expected ${i}, got ${merged[i].index}`);
+    const expected = firstIndex + i;
+    if (merged[i].index !== expected) {
+      errors.push(`Index gap: expected ${expected}, got ${merged[i].index}`);
     }
   }
   if (merged.length === 0) {
     errors.push('No chapters found');
     return errors;
   }
-  if (merged[0].index !== 0) {
-    errors.push(`First chapter must be index 0 (序章), got ${merged[0].index}`);
+  if (merged[0].index !== firstIndex) {
+    errors.push(`First chapter must be index ${firstIndex}, got ${merged[0].index}`);
   }
   for (const c of merged) {
     const body = c.texts[primaryLang];

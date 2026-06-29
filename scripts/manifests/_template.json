@@ -26,11 +26,13 @@
   },
 
   "chapters": {
+    "firstIndex": 0,
+    "_comment_firstIndex": "有序章时用 0；没有序章、从第1章开始的故事用 1。章节号仍按正文 H1 保存，免费规则按上传顺序计算。",
     "sources": {
       "zh": {
         "dir": "../../../short-videos/<故事目录>/zh",
         "filePattern": "^\\d+-(?:序章|序章-第\\d+章|第\\d+章)-中文正文定稿\\.md$",
-        "h1Regex": "^#\\s*(?:序章|第\\s*(\\d+|[一二三四五六七八九十]+)\\s*章)[\\s　：:]+(.*)$"
+        "h1Regex": "^#{1,2}\\s*(?:序章|第\\s*(\\d+|[一二三四五六七八九十]+)\\s*章)[\\s　：:]+([^｜]+).*$"
       },
       "ja": {
         "dir": "../../../short-videos/<故事目录>/ja",
@@ -42,6 +44,23 @@
         "filePattern": "^\\d+-(?:序章|序章-第\\d+章|prologue|ch\\d+)-english-draft\\.md$",
         "h1Regex": "^#\\s*(?:序章|Chapter\\s+(\\d+)|Prologue)[:\\s　]+(.*)$"
       }
+    },
+    "images": {
+      "dir": "../../../short-videos/<故事目录>/视觉素材/03-章节插图",
+      "filePattern": "^(?:ch|chapter|第)?(?<index>\\d+)[-_ ].*\\.(?:png|jpe?g|webp|gif|avif)$",
+      "maxPerChapter": 8,
+      "optional": true,
+      "_comment": "可选。按文件名捕获 index 匹配章节；支持命名分组 (?<index>\\d+) 或第一个捕获组。目录不存在/为空会跳过。"
+    },
+    "audio": {
+      "sources": {
+        "zh": {
+          "dir": "../../../short-videos/音频生产/audio/raw/<story-id>/zh",
+          "filePattern": "^<story-id>_zh_ch(?<index>\\d+)_raw\\.(?:mp3|m4a)$",
+          "optional": true
+        }
+      },
+      "_comment": "可选。字段名会按语言上传为 audio_zh/audio_ja/audio_en；--lang zh 只上传 zh 音频，--lang all 上传全部配置语言。"
     }
   },
 

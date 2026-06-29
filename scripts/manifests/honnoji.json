@@ -24,11 +24,12 @@
   },
 
   "chapters": {
+    "firstIndex": 0,
     "sources": {
       "zh": {
         "dir": "../../../short-videos/历史穿越剧/故事B-本能寺信长/zh",
         "filePattern": "^\\d+-(?:序章|序章-第\\d+章|第\\d+章)-中文正文定稿\\.md$",
-        "h1Regex": "^#\\s*(?:序章|第\\s*(\\d+|[一二三四五六七八九十]+)\\s*章)[\\s　：:]+(.*)$"
+        "h1Regex": "^#{1,2}\\s*(?:序章|第\\s*(\\d+|[一二三四五六七八九十]+)\\s*章)[\\s　：:]+([^｜]+).*$"
       },
       "ja": {
         "_comment": "翻译尚未完成；ja/ 目前只有翻译 prompt。未来翻译文件命名：把 `中文正文定稿` 替换为 `日本語正文定稿`",
@@ -41,6 +42,22 @@
         "dir": "../../../short-videos/历史穿越剧/故事B-本能寺信长/en",
         "filePattern": "^\\d+-(?:序章|序章-第\\d+章|序章|prologue|ch\\d+)-english-draft\\.md$",
         "h1Regex": "^#\\s*(?:序章|Chapter\\s+(\\d+)|Prologue)[:\\s　]+(.*)$"
+      }
+    },
+    "images": {
+      "_comment": "章节插图目录当前可能为空；有图时按文件名里的章号匹配，例如 ch00-xxx.png / 00-xxx.png / 第0章-xxx.png。",
+      "dir": "../../../short-videos/历史穿越剧/故事B-本能寺信长/视觉素材/03-章节插图",
+      "filePattern": "^(?:ch|chapter|第)?(?<index>\\d+)[-_ 章].*\\.(?:png|jpe?g|webp|gif|avif)$",
+      "maxPerChapter": 8,
+      "optional": true
+    },
+    "audio": {
+      "sources": {
+        "zh": {
+          "dir": "../../../short-videos/音频生产/audio/raw/story-b/zh",
+          "filePattern": "^story-b_zh_ch(?<index>\\d+)_raw\\.(?:mp3|m4a)$",
+          "optional": true
+        }
       }
     }
   },
