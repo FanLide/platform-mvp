@@ -87,17 +87,38 @@ function isAllowedAudioFile({ mimetype, originalname, contentType, name }) {
   const filename = String(originalname || name || '');
   return AUDIO_ALLOWED_MIME.has(type) && AUDIO_ALLOWED_EXT.test(filename);
 }
+// 上传被拒时给客户端一条固定文案（不回显文件名/路径），细节只留在服务端日志。
+function uploadFilterError(clientMessage, detail) {
+  const err = new Error(detail || clientMessage);
+  err.isUploadError = true;
+  err.uploadStatus = 400;
+  err.uploadClientMessage = clientMessage;
+  return err;
+}
 function fileFilter(req, file, cb) {
   const kind = uploadKindForField(file.fieldname);
   if (kind === 'audio' && !isAllowedAudioFile(file)) {
-    return cb(new Error(`音频仅支持 mp3/m4a：${file.originalname || file.mimetype}`));
+    return cb(uploadFilterError('音频仅支持 mp3/m4a 格式。', `音频仅支持 mp3/m4a：${file.originalname || file.mimetype}`));
   }
   const pattern = ALLOWED_TYPES[kind];
   if (!pattern) return cb(null, true);
   if (pattern.test(file.mimetype)) return cb(null, true);
-  cb(new Error(`不支持的文件类型（${kind}）：${file.mimetype}`));
+  cb(uploadFilterError('不支持的文件类型。', `不支持的文件类型（${kind}）：${file.mimetype}`));
 }
-const upload = multer({ storage, fileFilter, limits: { fileSize: 500 * 1024 * 1024 } }); // 500MB
+const multerUpload = multer({ storage, fileFilter, limits: { fileSize: 500 * 1024 * 1024 } }); // 500MB
+// Multer 抛出的错误（类型被拒 / 超出 limits / multipart 畸形）都是客户端错误：
+// 打上标记后由末尾的错误中间件转成 4xx，不再落到 500 兜底处理。
+function tagUploadError(middleware) {
+  return (req, res, next) => middleware(req, res, (err) => {
+    if (!err) return next();
+    err.isUploadError = true;
+    next(err);
+  });
+}
+const upload = {
+  single: (name) => tagUploadError(multerUpload.single(name)),
+  fields: (names) => tagUploadError(multerUpload.fields(names)),
+};
 function cleanupUploadedFiles(req) {
   const files = req.files || {};
   Object.values(files).flat().forEach((file) => {
@@ -2638,11 +2659,35 @@ app.post('/admin/work/:id/delete', auth.requireAdmin, csrf.protect, (req, res) =
   res.redirect('/admin');
 });
 
+// 上传类错误（类型被拒 / 超出 limits / multipart 畸形）都是客户端错误：
+// 统一转成 4xx，并只回固定文案，不回显堆栈或服务器内部路径。
+const UPLOAD_ERROR_RESPONSES = {
+  LIMIT_FILE_SIZE: [413, '文件超过大小限制。'],
+  LIMIT_UNEXPECTED_FILE: [400, '不支持的上传字段。'],
+  LIMIT_FILE_COUNT: [400, '上传文件数量超出限制。'],
+  LIMIT_PART_COUNT: [400, '上传内容超出限制。'],
+  LIMIT_FIELD_KEY: [400, '上传字段名过长。'],
+  LIMIT_FIELD_VALUE: [400, '上传字段内容过长。'],
+  LIMIT_FIELD_COUNT: [400, '上传字段数量超出限制。'],
+  MISSING_FIELD_NAME: [400, '上传字段缺少名称。'],
+};
+function uploadErrorResponse(err) {
+  if (err && err.uploadStatus && err.uploadClientMessage) {
+    return [err.uploadStatus, err.uploadClientMessage];
+  }
+  const mapped = err && err.code ? UPLOAD_ERROR_RESPONSES[err.code] : null;
+  if (mapped) return mapped;
+  return [400, '上传请求无效，请检查文件类型与大小。'];
+}
 app.use((err, req, res, next) => {
   metrics.lastErrorAt = Date.now();
   metrics.lastErrorMessage = err.message;
   appLog('error', err.message, { method: req.method, url: req.originalUrl, stack: err.stack });
   if (res.headersSent) return next(err);
+  if (err && err.isUploadError && !err.syscall) {
+    const [status, message] = uploadErrorResponse(err);
+    return res.status(status).type('text/plain').send(message);
+  }
   res.status(500).render('404', { pageTitle: '服务器错误' });
 });
 
