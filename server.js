@@ -4,7 +4,7 @@ const fs = require('fs');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const multer = require('multer');
-const { marked } = require('marked');
+const markdown = require('./services/markdown');
 
 const db = require('./lib/db');
 const auth = require('./lib/auth');
@@ -849,7 +849,7 @@ app.get('/chapter/:id', (req, res) => {
       db.write(d);
     }
   }
-  const textHtml = resolvedText.text ? marked.parse(resolvedText.text) : '';
+  const textHtml = resolvedText.text ? markdown.renderSafeMarkdown(resolvedText.text) : '';
   let audioTranscriptHtml = '';
   let activeAudioTimeline = null;
   if (resolvedText.selectedLang && resolvedText.selectedLang === resolvedAudio.selectedLang && resolvedText.text) {
@@ -875,6 +875,12 @@ app.get('/chapter/:id', (req, res) => {
     canonical: BASE_URL + '/chapter/' + ch.id,
     noindex: ch.access !== 'FREE',
   });
+});
+
+// Markdown 实时预览（供后台 / 作者 EasyMDE 复用服务端同一消毒白名单）
+app.post('/api/markdown/preview', auth.requireApprovedAuthor, csrf.protect, (req, res) => {
+  const source = req.body && typeof req.body.text === 'string' ? req.body.text : '';
+  res.json({ html: markdown.renderSafeMarkdown(source) });
 });
 
 // 保存阅读/收听进度（ajax）— 按 variant 分开存储，支持同章节文字+音频独立进度

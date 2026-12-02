@@ -64,6 +64,8 @@ interface ContentService {
   videoWorks(): Work[];
   audioNovels(): Work[];
   publicWorks(): Work[];
+  isPublicWork(work: Work | null | undefined): boolean;
+  isPublicChapter(chapter: Chapter | null | undefined): boolean;
   findWork(slugOrId: string): Work | undefined;
   chaptersOf(workId: string): Chapter[];
   findChapter(id: string): Chapter | null;
@@ -98,8 +100,8 @@ interface AuthModule {
 interface DbModule {
   read(): unknown;
 }
-interface MarkedModule {
-  parse(md: string): string;
+interface MarkdownModule {
+  renderSafeMarkdown(md?: string): string;
 }
 interface AudioTimelineModule {
   renderMarkdownWithBlocks(md: string): { html: string; blocks: Array<{ blockId: string; text: string }> };
@@ -110,7 +112,7 @@ interface AudioTimelineModule {
 const content = require(path.join(repoRoot, 'services', 'content.js')) as ContentService;
 const auth = require(path.join(repoRoot, 'lib', 'auth.js')) as AuthModule;
 const db = require(path.join(repoRoot, 'lib', 'db.js')) as DbModule;
-const marked = require(path.join(repoRoot, 'node_modules', 'marked')) as MarkedModule;
+const markdown = require(path.join(repoRoot, 'services', 'markdown.js')) as MarkdownModule;
 const audioTimeline = require(path.join(repoRoot, 'services', 'audio-timeline.js')) as AudioTimelineModule;
 
 // ---------- 频道 / 作品 / 章节 ----------
@@ -131,6 +133,12 @@ export function chaptersOf(workId: string): Chapter[] {
 }
 export function findChapter(id: string): Chapter | null {
   return content.findChapter(id);
+}
+export function isPublicWork(work: Work | null | undefined): boolean {
+  return content.isPublicWork(work);
+}
+export function isPublicChapter(chapter: Chapter | null | undefined): boolean {
+  return content.isPublicChapter(chapter);
 }
 export function getProgress(userId: string, chapterId: string): ProgressPositions {
   return content.getProgress(userId, chapterId);
@@ -184,9 +192,9 @@ export function getUser(sessionToken?: string): CurrentUser | null {
   return auth.userFromToken(db, sessionToken);
 }
 
-// ---------- Markdown 渲染（复用根 node_modules 的 marked） ----------
+// ---------- Markdown 渲染（统一走共享消毒模块 services/markdown.js） ----------
 export function renderMarkdown(md?: string): string {
-  return md ? marked.parse(md) : '';
+  return md ? markdown.renderSafeMarkdown(md) : '';
 }
 
 export function currentAudioTimeline(chapter: Chapter, lang: string, markdown: string, audioUrl: string) {

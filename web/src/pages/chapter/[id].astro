@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import {
-  findChapter, findWork, chaptersOf, canAccess, getProgress, renderMarkdown, getUser,
+  findChapter, findWork, isPublicChapter, isPublicWork, chaptersOf, canAccess, getProgress, renderMarkdown, getUser,
   resolveChapterText, resolveChapterAudio, resolveWorkTitle, currentAudioTimeline, renderMarkdownWithAudioBlocks, CONTENT_LANG_LABELS,
 } from '../../lib/data';
 
@@ -9,12 +9,12 @@ const { id } = Astro.params;
 const user = getUser(Astro.cookies.get('session')?.value);
 const chapter = id ? findChapter(id) : null;
 
-if (!chapter) {
+if (!chapter || !isPublicChapter(chapter)) {
   return new Response('章节不存在', { status: 404 });
 }
 
 const work = findWork(chapter.workId);
-if (!work) {
+if (!work || !isPublicWork(work)) {
   return new Response('作品不存在', { status: 404 });
 }
 
@@ -38,7 +38,7 @@ const textHtml = access.allowed ? renderMarkdown(contentLang.text) : '';
 const timeline = contentLang.selectedLang && contentLang.selectedLang === chapterAudio.selectedLang
   ? currentAudioTimeline(chapter, chapterAudio.selectedLang, contentLang.text, chapterAudio.url)
   : null;
-const audioTranscriptHtml = timeline ? renderMarkdownWithAudioBlocks(contentLang.text).html : '';
+const audioTranscriptHtml = access.allowed && timeline ? renderMarkdownWithAudioBlocks(contentLang.text).html : '';
 const audioCues = timeline?.cues || [];
 const readerHtml = timeline && audioTranscriptHtml ? audioTranscriptHtml : textHtml;
 const noindex = chapter.access !== 'FREE';

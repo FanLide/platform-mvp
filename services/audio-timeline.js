@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const { marked } = require('marked');
+const { sanitizeChapterHtml } = require('./markdown');
 
 function normalizeText(value) {
   return String(value || '').replace(/\s+/g, ' ').trim();
@@ -49,7 +50,10 @@ function renderMarkdownWithBlocks(markdown) {
     if (!block) return `<p>${html}</p>\n`;
     return `<p data-audio-block="${block.blockId}">${html}</p>\n`;
   };
-  return { html: marked.parse(String(markdown || ''), { renderer }), blocks };
+  const rawHtml = marked.parse(String(markdown || ''), { renderer });
+  const allowedAudioBlockIds = new Set(blocks.map((block) => block.blockId));
+  const html = sanitizeChapterHtml(rawHtml, { allowAudioBlock: true, allowedAudioBlockIds });
+  return { html, blocks };
 }
 
 function timelineForChapter(chapter, lang) {

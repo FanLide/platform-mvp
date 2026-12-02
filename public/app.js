@@ -183,12 +183,51 @@ function _getCsrf() {
   });
 })();
 
-// 后台 Markdown 编辑增强：常用格式按钮 + 本地预览
+// 后台 Markdown 编辑增强：常用格式按钮 + 安全预览
 (function () {
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (ch) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+    });
+  }
+
   if (window.EasyMDE) {
     document.querySelectorAll('textarea.markdown-editor').forEach(function (textarea) {
       if (textarea.dataset.richTextReady) return;
       textarea.dataset.richTextReady = '1';
+      var previewSeq = 0;
+      var previewTimer = null;
+
+      function renderRemotePreview(plainText, preview) {
+        var reqId = ++previewSeq;
+        if (previewTimer) clearTimeout(previewTimer);
+        previewTimer = setTimeout(function () {
+          fetch('/api/markdown/preview', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': _getCsrf()
+            },
+            body: JSON.stringify({ text: plainText || '' })
+          })
+            .then(function (res) {
+              if (!res.ok) throw new Error('preview_failed');
+              return res.json();
+            })
+            .then(function (data) {
+              if (reqId === previewSeq) {
+                preview.innerHTML = (data && typeof data.html === 'string') ? data.html : '';
+              }
+            })
+            .catch(function () {
+              if (reqId === previewSeq) {
+                preview.textContent = plainText || '';
+              }
+            });
+        }, 120);
+        return null;
+      }
+
       var editor = new EasyMDE({
         element: textarea,
         autofocus: false,
@@ -196,9 +235,11 @@ function _getCsrf() {
         status: ['lines', 'words', 'cursor'],
         minHeight: '420px',
         placeholder: textarea.getAttribute('placeholder') || '',
+        previewRender: renderRemotePreview,
         renderingConfig: {
           singleLineBreaks: false,
-          codeSyntaxHighlighting: false
+          codeSyntaxHighlighting: false,
+          sanitizerFunction: escapeHtml
         },
         toolbar: [
           'bold', 'italic', 'heading', '|',
@@ -231,11 +272,6 @@ function _getCsrf() {
     preview.style.display = 'none';
     textarea.parentNode.insertBefore(preview, textarea.nextSibling);
 
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, function (ch) {
-        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
-      });
-    }
     function renderPreview(src) {
       return escapeHtml(src)
         .replace(/^### (.*)$/gm, '<h3>$1</h3>')
