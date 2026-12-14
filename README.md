@@ -53,7 +53,8 @@ fly open
 | `DATABASE_SSL` | 否 | 默认 `true`；本地 Postgres 可设 `false` |
 | `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` / `R2_PUBLIC_BASE_URL` | 否 | 全部设置后图片、音频、封面上传到 Cloudflare R2 |
 | `R2_STORE_VIDEO` | 否 | 默认 `false`；设 `true` 后视频也可先存 R2，后续可替换成 Cloudflare Stream |
-| `CLOUDFLARE_EMAIL_ACCOUNT_ID` / `CLOUDFLARE_EMAIL_API_TOKEN` / `MAIL_FROM` | 否 | 全部设置后注册验证邮件走 Cloudflare Email Service；未设置时写入通知日志 |
+| `RESEND_API_KEY` / `MAIL_FROM` | 否 | 推荐；设置后注册验证邮件优先走 Resend 发信 |
+| `CLOUDFLARE_EMAIL_ACCOUNT_ID` / `CLOUDFLARE_EMAIL_API_TOKEN` / `MAIL_FROM` | 否 | 备选（未设 `RESEND_API_KEY` 时生效）；全部设置后走 Cloudflare Email Service；均未设置时写入通知日志 |
 
 健康检查：`GET /healthz`。
 
@@ -64,7 +65,7 @@ fly open
 - 有声书区 / 短视频区 / 作品详情 / 章节阅读器（Markdown + 配图）
 - 有声（音频）/ 短视频播放器，**进度记忆**（登录后自动续播）
 - 注册 / 登录 / 退出（密码加密 + 签名 cookie）
-- 注册邮箱验证：默认写入通知日志；绑定域名后可接 Cloudflare Email Service 发信
+- 注册邮箱验证：默认写入通知日志；配置后可接 Resend（优先）或 Cloudflare Email Service 发信
 - **第一个注册的账号自动成为管理员**
 - 我的书架（收藏作品）
 - 评分 + 评价（贝叶斯加权平均，防少量刷分失真，一人一作品一评）

@@ -3,7 +3,7 @@
 ## 项目概览
 
 Node.js + Express + EJS 模板引擎的内容平台，支持小说/有声书/短剧三种格式。
-双语（中文/日文），三种角色（guest / user / admin），默认 JSON 存储可切换 Postgres。
+三语（中文/日文/英文），三种角色（guest / user / admin），默认 JSON 存储可切换 Postgres。
 
 启动：`SESSION_SECRET=dev-secret node server.js`（3000 端口）
 

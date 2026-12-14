@@ -1,6 +1,6 @@
-# web/ — Astro 前端（阶段 2 骨架）
+# web/ — Astro 前端（SSR 页面层）
 
-与现有 Express（仓库根 `server.js`）**并存**的 Astro + TypeScript 前端。当前仅为骨架 + 验证页，**不接管任何线上页面**。
+与现有 Express（仓库根 `server.js`）**并存**的 Astro + TypeScript 前端。已实现主要展示与阅读页面；默认 `Dockerfile` 仍为纯 Express 部署，全栈部署通过 `Dockerfile.fullstack` + `Caddyfile` 将读者侧展示页路由至 Astro（`:4321`），写操作、API 与作者/管理后台仍走 Express（`:3000`）。
 
 ## 运行
 
@@ -24,11 +24,12 @@ npm run build && npm start   # 生产构建 + Node standalone 运行
 
 ## 目录
 
-- `src/pages/index.astro` — 验证页：SSR 渲染真实小说/视频频道数据
-- `src/layouts/Layout.astro` — 公共布局（头/尾，后续迁入 `views/partials` 样式）
-- `src/lib/data.ts` — 数据桥（→ 仓库根 `services/content.js` + `lib/types.ts`）
+- `src/pages/index.astro` — 首页（SSR 渲染作品与频道数据）
+- `src/pages/novels.astro` / `src/pages/videos.astro` — 小说 / 视频频道页
+- `src/pages/work/[slug].astro` — 作品详情页
+- `src/pages/chapter/[id].astro` — 章节阅读器（文字/有声/视频三态 + 进度续播，复用服务端 Markdown 消毒）
+- `src/pages/library.astro` / `src/pages/history.astro` / `src/pages/login.astro` — 书架 / 阅读历史 / 登录页
+- `src/components/WorkCard.astro` — 作品卡片组件
+- `src/layouts/Layout.astro` — 公共布局
+- `src/lib/data.ts` — 数据桥（→ 仓库根 `services/content.js`、`services/markdown.js` + `lib/types.ts`）
 - `astro.config.mjs` — `output: 'server'` + Node standalone adapter
-
-## 下一步（阶段 3）
-
-迁移小说线页面：`/novels` 频道、作品详情 `/work/:slug`、章节阅读器（文字/有声/视频三态 + 续播 island）。
