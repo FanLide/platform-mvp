@@ -2655,6 +2655,9 @@ app.use((err, req, res, next) => {
 app.use((req, res) => res.status(404).render('404'));
 
 if (require.main === module) {
+  if (!process.env.SESSION_SECRET) {
+    console.warn('WARNING: using the default development SESSION_SECRET makes sessions insecure; set the SESSION_SECRET environment variable.');
+  }
   db.ready.then(() => {
     app.listen(PORT, () => {
       console.log(`内容平台 MVP 运行中： http://localhost:${PORT}`);
