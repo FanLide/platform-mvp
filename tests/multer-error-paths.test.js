@@ -223,7 +223,6 @@ const CASES = [
     role: 'admin',
     form: () => ({ title: '错误路径测试' }),
     fileField: 'asset',
-    typeFilter: true,
     good: IMAGE_PNG,
     bad: TEXT_PLAIN,
     oversize: { field: 'asset', filename: 'big.png', contentType: 'image/png' },
@@ -237,7 +236,6 @@ const CASES = [
     role: 'admin',
     form: () => ({ title_zh: '错误路径测试' }),
     fileField: 'heroImage',
-    typeFilter: false, // heroImage 不在 ALLOWED_TYPES → 不过滤类型
     good: IMAGE_PNG,
     bad: TEXT_PLAIN,
     oversize: { field: 'heroImage', filename: 'big.png', contentType: 'image/png' },
@@ -251,7 +249,6 @@ const CASES = [
     role: 'admin',
     form: (i) => ({ title: '错误路径作品', slug: `multer-err-work-${Date.now()}-${i}`, lang: 'zh', type: 'novel', status: 'draft', returnTo: 'edit' }),
     fileField: 'cover',
-    typeFilter: true,
     good: IMAGE_PNG,
     bad: TEXT_PLAIN,
     oversize: { field: 'cover', filename: 'big.png', contentType: 'image/png' },
@@ -264,7 +261,6 @@ const CASES = [
     role: 'admin',
     form: () => ({ title: '本能寺、化学で覆す', slug: 'honnoji', lang: 'ja', type: 'novel', status: 'serializing' }),
     fileField: 'cover',
-    typeFilter: true,
     good: IMAGE_PNG,
     bad: TEXT_PLAIN,
     oversize: { field: 'cover', filename: 'big.png', contentType: 'image/png' },
@@ -276,7 +272,6 @@ const CASES = [
     role: 'admin',
     form: (i) => ({ title: `错误路径章节 ${i}`, index: String(8 + (i % 2)), access: 'FREE' }),
     fileField: 'video',
-    typeFilter: true,
     good: VIDEO_FILE,
     bad: TEXT_PLAIN,
     oversize: { field: 'video', filename: 'big.mp4', contentType: 'video/mp4' },
@@ -288,7 +283,6 @@ const CASES = [
     role: 'admin',
     form: () => ({ title: '序章　誰にも見えなかった少年', index: '0', access: 'FREE' }),
     fileField: 'video',
-    typeFilter: true,
     good: VIDEO_FILE,
     bad: TEXT_PLAIN,
     oversize: { field: 'video', filename: 'big.mp4', contentType: 'video/mp4' },
@@ -300,7 +294,6 @@ const CASES = [
     role: 'admin', // 管理员同样通过 requireApprovedAuthor
     form: (i) => ({ title: '作者错误路径作品', slug: `multer-err-author-work-${Date.now()}-${i}`, lang: 'zh', type: 'novel', genre: 'history' }),
     fileField: 'cover',
-    typeFilter: true,
     good: IMAGE_PNG,
     bad: TEXT_PLAIN,
     oversize: { field: 'cover', filename: 'big.png', contentType: 'image/png' },
@@ -312,7 +305,6 @@ const CASES = [
     role: 'admin',
     form: () => ({ title: '本能寺、化学で覆す', slug: 'honnoji', lang: 'ja', type: 'novel', genre: 'history-time-travel' }),
     fileField: 'cover',
-    typeFilter: true,
     good: IMAGE_PNG,
     bad: TEXT_PLAIN,
     oversize: { field: 'cover', filename: 'big.png', contentType: 'image/png' },
@@ -324,7 +316,6 @@ const CASES = [
     role: 'admin',
     form: (i) => ({ title: `作者错误路径章节 ${i}`, index: String(6 + (i % 2)), text: '作者正文' }),
     fileField: 'video',
-    typeFilter: true,
     good: VIDEO_FILE,
     bad: TEXT_PLAIN,
     oversize: { field: 'video', filename: 'big.mp4', contentType: 'video/mp4' },
@@ -336,7 +327,6 @@ const CASES = [
     role: 'admin',
     form: () => ({ title: '序章　誰にも見えなかった少年', index: '0' }),
     fileField: 'video',
-    typeFilter: true,
     good: VIDEO_FILE,
     bad: TEXT_PLAIN,
     oversize: { field: 'video', filename: 'big.mp4', contentType: 'video/mp4' },
@@ -348,7 +338,6 @@ const CASES = [
     role: 'admin',
     form: () => ({ title: '序章　誰にも見えなかった少年', index: '0', note: '改稿测试' }),
     fileField: 'video',
-    typeFilter: true,
     good: VIDEO_FILE,
     bad: TEXT_PLAIN,
     oversize: { field: 'video', filename: 'big.mp4', contentType: 'video/mp4' },
@@ -360,7 +349,6 @@ const CASES = [
     role: 'user',
     form: (i) => ({ name: 'Multer Tester', handle: `multer-tester-${Date.now()}-${i}` }),
     fileField: 'avatar',
-    typeFilter: true,
     good: IMAGE_PNG,
     bad: TEXT_PLAIN,
     oversize: { field: 'avatar', filename: 'big.png', contentType: 'image/png' },
@@ -389,9 +377,7 @@ describe('multer 上传错误路径', () => {
     describe(c.name, () => {
       const session = () => (c.role === 'admin' ? admin : user);
 
-      it(c.typeFilter
-        ? '不允许的文件类型被干净拒绝（4xx，不 500）'
-        : '字段不在 ALLOWED_TYPES 内：类型过滤不适用，请求正常处理且不 5xx', async () => {
+      it('不允许的文件类型被干净拒绝（4xx，不 500）', async () => {
         const s = session();
         const before = uploadDirListing();
         const res = await post(s, c.url)
@@ -399,14 +385,9 @@ describe('multer 上传错误路径', () => {
           .field('title', '类型处理')
           .attach(c.fileField, c.bad.body, { filename: c.bad.filename, contentType: c.bad.contentType });
 
-        if (c.typeFilter) {
-          assert.ok(res.status >= 400 && res.status < 500, `期望 4xx，实际 ${res.status}`);
-          assertNoLeak(res, '类型被拒');
-          assert.deepEqual(uploadDirListing(), before, '被拒的上传不应留下文件');
-        } else {
-          assert.ok(res.status < 500, `不应 5xx，实际 ${res.status}`);
-          assertNoLeak(res, '类型过滤不适用');
-        }
+        assert.ok(res.status >= 400 && res.status < 500, `期望 4xx，实际 ${res.status}`);
+        assertNoLeak(res, '类型被拒');
+        assert.deepEqual(uploadDirListing(), before, '被拒的上传不应留下文件');
         await assertServerAlive('类型处理');
       });
 

@@ -6,7 +6,7 @@ const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 
 describe('R2 direct upload', () => {
-  it('does not sign an empty-body checksum into presigned PUT URLs', () => {
+  it('binds the validated content type without signing an empty-body checksum', () => {
     const modulePath = path.join(__dirname, '..', 'lib', 'media-storage.js');
     const script = `
       const storage = require(${JSON.stringify(modulePath)});
@@ -31,5 +31,6 @@ describe('R2 direct upload', () => {
     const params = new URL(uploadUrl).searchParams;
     assert.equal(params.has('x-amz-checksum-crc32'), false);
     assert.equal(params.get('X-Amz-Content-Sha256'), 'UNSIGNED-PAYLOAD');
+    assert.ok(params.get('X-Amz-SignedHeaders').split(';').includes('content-type'));
   });
 });

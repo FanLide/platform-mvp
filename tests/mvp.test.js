@@ -4,7 +4,10 @@
 const fs   = require('fs');
 const os   = require('os');
 const path = require('path');
-process.env.TEST_DB_FILE = path.join(os.tmpdir(), 'platform-mvp-test-' + Date.now() + '.json');
+const testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'platform-mvp-test-'));
+process.env.DATA_DIR = testDir;
+process.env.TEST_DB_FILE = path.join(testDir, 'db.json');
+process.env.BASE_URL = 'https://platform.example';
 
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,7 +16,7 @@ const request = require('supertest');
 const app = require('../server');
 
 // ── 清理临时数据库 ──────────────────────────────────────────────
-after(() => { try { fs.unlinkSync(process.env.TEST_DB_FILE); } catch (_) {} });
+after(() => fs.rmSync(testDir, { recursive: true, force: true }));
 
 // ── 辅助：从响应 set-cookie 提取 cookie 值 ──────────────────────
 function cookieVal(res, name) {
@@ -54,6 +57,25 @@ async function freshAdminAgent() {
   s.csrf = cookieVal(r1, 'csrf') || csrf;
   return s;
 }
+
+describe('语言切换', () => {
+  it('保留本站页面及查询参数，拒绝站外或非本地返回地址', async () => {
+    for (const [referrer, location] of [
+      ['https://platform.example/audiobooks?page=2', '/audiobooks?page=2'],
+      ['/shorts', '/shorts'],
+      ['https://elsewhere.example/audiobooks', '/'],
+      ['//elsewhere.example/audiobooks', '/'],
+      ['/\\elsewhere.example/audiobooks', '/'],
+      ['not a URL', '/'],
+      [null, '/'],
+    ]) {
+      const req = request(app).get('/setlang/ja');
+      if (referrer) req.set('Referer', referrer);
+      const res = await req.expect(302).expect('Location', location);
+      assert.equal(cookieVal(res, 'lang'), 'ja');
+    }
+  });
+});
 
 // ════════════════════════════════════════════════════════════════
 // 1. 访问控制
@@ -521,6 +543,51 @@ describe('内容下架', () => {
 // 8. 媒体库
 // ════════════════════════════════════════════════════════════════
 describe('媒体库', () => {
+  it('拒绝公开旧的 SVG/HTML 并以受限响应头继续提供图片和音频', async () => {
+    const uploadDir = path.join(testDir, 'uploads');
+    for (const name of ['legacy.SVG', 'legacy.html', 'legacy.xhtml', 'cover.png', 'clip.mp3']) {
+      fs.writeFileSync(path.join(uploadDir, name), 'test bytes');
+    }
+
+    for (const name of ['legacy.SVG', 'legacy%2Ehtml', 'legacy.xhtml']) {
+      await request(app).get(`/uploads/${name}`).expect(404);
+    }
+    await request(app).get('/uploads/cover.png')
+      .expect(200).expect('Content-Type', 'image/png').expect('X-Content-Type-Options', 'nosniff')
+      .expect('Content-Security-Policy', /(?:^|; )sandbox(?:;|$)/);
+    await request(app).get('/uploads/clip.mp3').set('Range', 'bytes=0-3')
+      .expect(206).expect('Content-Type', 'audio/mpeg').expect('Content-Range', 'bytes 0-3/10');
+
+    await request(app).get('/static/styles.css').expect(200)
+      .expect('X-Content-Type-Options', 'nosniff').expect('X-Frame-Options', 'DENY')
+      .expect('Referrer-Policy', 'strict-origin-when-cross-origin')
+      .expect('Content-Security-Policy', /frame-ancestors 'none'/);
+  });
+
+  it('拒绝章节配图、Hero、头像及直传中的活动文档和错误类型', async () => {
+    const admin = await freshAdminAgent();
+    const reader = await freshAgent();
+    const files = [
+      [admin, '/admin/work/w_honnoji/chapter', 'images', 'notes.html', 'text/html'],
+      [admin, '/admin/work/w_honnoji/chapter', 'images', 'clip.mp4', 'video/mp4'],
+      [admin, '/admin/hero-images', 'heroImage', 'notes.html', 'image/png'],
+      [reader, '/profile/details', 'avatar', 'icon.svg', 'image/svg+xml'],
+    ];
+    const uploadDir = path.join(testDir, 'uploads');
+    const before = fs.readdirSync(uploadDir).sort();
+    for (const [{ agent, csrf }, url, field, filename, contentType] of files) {
+      const res = await agent.post(url).field('_csrf', csrf)
+        .attach(field, Buffer.from('test bytes'), { filename, contentType })
+        .expect(400);
+      assert.match(res.text, /不支持的文件类型/);
+    }
+    assert.deepEqual(fs.readdirSync(uploadDir).sort(), before);
+    await admin.agent.post('/api/uploads/presign').set('X-CSRF-Token', admin.csrf)
+      .send({ kind: 'images', contentType: 'image/svg+xml', originalName: 'image.svg' }).expect(400);
+    await admin.agent.post('/api/uploads/presign').set('X-CSRF-Token', admin.csrf)
+      .send({ kind: 'images', contentType: 'image/png', originalName: 'image.png' }).expect(200);
+  });
+
   it('管理员可上传并删除媒体资产', async () => {
     const { agent, csrf } = await freshAdminAgent();
     const file = path.join(os.tmpdir(), 'platform-mvp-media-test.png');
@@ -644,15 +711,14 @@ describe('富文本编辑器', () => {
 describe('Hero 图片配置', () => {
   it('管理员可为每张 Hero 图配置三语标题和文字', async () => {
     const { agent, csrf } = await freshAdminAgent();
-    const file = path.join(os.tmpdir(), 'platform-mvp-hero-test.png');
-    fs.writeFileSync(file, Buffer.from([
+    const png = Buffer.from([
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
       0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
       0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
       0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
       0x89, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e,
       0x44, 0xae, 0x42, 0x60, 0x82
-    ]));
+    ]);
 
     let res = await agent.post('/admin/hero-images')
       .field('_csrf', csrf)
@@ -663,7 +729,7 @@ describe('Hero 图片配置', () => {
       .field('title_en', 'English Hero Title')
       .field('subtitle_en', 'English Hero Copy')
       .field('note', '内部备注')
-      .attach('heroImage', file);
+      .attach('heroImage', png, { filename: 'hero.png', contentType: 'image/png' });
     assert.equal(res.status, 302);
 
     const db = require('../lib/db');
@@ -695,7 +761,6 @@ describe('Hero 图片配置', () => {
     const updated = data.siteSettings.heroImages.find((x) => x.id === img.id);
     assert.equal(updated.titleTexts.zh, '中文 Hero 标题修订');
     assert.equal(updated.note, '内部备注修订');
-    try { fs.unlinkSync(file); } catch (_) {}
   });
 });
 

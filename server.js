@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const express = require('express');
 const cookieParser = require('cookie-parser');
+const mime = require('mime-types');
 const multer = require('multer');
 const markdown = require('./services/markdown');
 
@@ -37,10 +38,32 @@ if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
 app.set('trust proxy', 1);
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+app.use((req, res, next) => {
+  res.set({
+    'Content-Security-Policy': "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'",
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+  });
+  next();
+});
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(cookieParser());
-app.use('/static', express.static(path.join(__dirname, 'public')));
+
+function decodedRequestPath(req) {
+  try { return decodeURIComponent(req.path); } catch (_) { return ''; }
+}
+
+const serveStatic = express.static(path.join(__dirname, 'public'));
+app.use('/static', (req, res, next) => {
+  const pathname = decodedRequestPath(req);
+  // 旧的本地上传目录在 public 下，禁止通过 /static 绕过上传响应策略。
+  if (!pathname || /^\/uploads(?:\/|$)/i.test(path.posix.normalize(pathname.replace(/\\/g, '/')))) {
+    return res.sendStatus(404);
+  }
+  serveStatic(req, res, next);
+});
 app.use('/vendor/easymde', express.static(path.join(__dirname, 'node_modules', 'easymde', 'dist')));
 
 app.use((req, res, next) => {
@@ -59,7 +82,44 @@ const UPLOAD_DIR = process.env.DATA_DIR
   ? path.join(process.env.DATA_DIR, 'uploads')
   : path.join(__dirname, 'public', 'uploads');
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-app.use('/uploads', express.static(UPLOAD_DIR));
+
+const RASTER_IMAGE_TYPE = /^image\/(?:apng|avif|bmp|gif|hei[cf]|jpeg|png|tiff|vnd\.microsoft\.icon|webp|x-icon)$/;
+const ALLOWED_TYPES = new Map([
+  ['cover', 'image'],
+  ['avatar', 'image'],
+  ['banner', 'image'],
+  ['images', 'image'],
+  ['heroImage', 'image'],
+  ['audio', 'audio'],
+  ['video', 'video'],
+  ['asset', 'any'],
+]);
+function mediaKind(contentType) {
+  if (RASTER_IMAGE_TYPE.test(contentType)) return 'image';
+  return /^(audio|video)\/[a-z0-9][a-z0-9.+-]*$/.exec(contentType)?.[1];
+}
+function filenameMediaType(filename) {
+  return typeof filename === 'string' ? mime.lookup(path.extname(filename)) || '' : '';
+}
+function isAllowedMedia(kind, filename, contentType) {
+  const allowed = ALLOWED_TYPES.get(kind);
+  const claimed = typeof contentType === 'string' && mediaKind(contentType.toLowerCase());
+  return !!(claimed && (allowed === claimed || allowed === 'any') &&
+    claimed === mediaKind(filenameMediaType(filename)));
+}
+
+const serveUpload = express.static(UPLOAD_DIR, {
+  index: false,
+  redirect: false,
+  setHeaders(res, filename) {
+    res.setHeader('Content-Type', filenameMediaType(filename));
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; frame-ancestors 'none'");
+  },
+});
+app.use('/uploads', (req, res, next) => {
+  if (!mediaKind(filenameMediaType(decodedRequestPath(req)))) return res.sendStatus(404);
+  serveUpload(req, res, next);
+});
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
@@ -68,14 +128,6 @@ const storage = multer.diskStorage({
     cb(null, safe);
   }
 });
-const ALLOWED_TYPES = {
-  cover: /^image\//,
-  avatar: /^image\//,
-  banner: /^image\//,
-  audio: /^audio\//,
-  video: /^video\//,
-  asset: /^(image|audio|video)\//,
-};
 const AUDIO_MAX_BYTES = 100 * 1024 * 1024;
 const AUDIO_ALLOWED_MIME = new Set(['audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a']);
 const AUDIO_ALLOWED_EXT = /\.(mp3|m4a)$/i;
@@ -100,9 +152,7 @@ function fileFilter(req, file, cb) {
   if (kind === 'audio' && !isAllowedAudioFile(file)) {
     return cb(uploadFilterError('音频仅支持 mp3/m4a 格式。', `音频仅支持 mp3/m4a：${file.originalname || file.mimetype}`));
   }
-  const pattern = ALLOWED_TYPES[kind];
-  if (!pattern) return cb(null, true);
-  if (pattern.test(file.mimetype)) return cb(null, true);
+  if (isAllowedMedia(kind, file.originalname, file.mimetype)) return cb(null, true);
   cb(uploadFilterError('不支持的文件类型。', `不支持的文件类型（${kind}）：${file.mimetype}`));
 }
 const multerUpload = multer({ storage, fileFilter, limits: { fileSize: 500 * 1024 * 1024 } }); // 500MB
@@ -543,11 +593,7 @@ function addAsset(d, file, title, linkedType, linkedId) {
 }
 // 由 URL 后缀猜测资产类型（直传时没有 mimetype）
 function guessAssetType(url) {
-  const u = (url || '').toLowerCase();
-  if (/\.(png|jpe?g|gif|webp|svg|avif|bmp)(\?|$)/.test(u)) return 'image';
-  if (/\.(mp3|m4a|aac|wav|ogg|flac)(\?|$)/.test(u)) return 'audio';
-  if (/\.(mp4|webm|mov|m4v|mkv)(\?|$)/.test(u)) return 'video';
-  return 'file';
+  return mediaKind(filenameMediaType((url || '').split(/[?#]/, 1)[0])) || 'file';
 }
 // 记录「直传」资产（无 multer file，仅有 R2 公开 URL）
 function addAssetUrl(d, type, url, title, linkedType, linkedId) {
@@ -627,8 +673,23 @@ function ensureInviteCode(d, user) {
 }
 function safeLocalPath(raw, fallback = '/') {
   const value = String(raw || '').trim();
-  if (!value || !value.startsWith('/') || value.startsWith('//')) return fallback;
+  if (!value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(value)) return fallback;
   return value;
+}
+
+function languageReturnPath(req) {
+  const referrer = req.get('referer');
+  if (!referrer || referrer.startsWith('/')) return safeLocalPath(referrer);
+  try {
+    const { origin, username, password, pathname, search } = new URL(referrer);
+    const site = process.env.BASE_URL ? BASE_URL : `${req.protocol}://${req.get('host')}`;
+    if (!username && !password && origin === new URL(site).origin) {
+      return safeLocalPath(pathname + search);
+    }
+  } catch (_) {
+    // 无效 Referer 也回首页。
+  }
+  return '/';
 }
 function createEmailVerification(d, user) {
   if (!d.emailVerificationTokens) d.emailVerificationTokens = [];
@@ -749,7 +810,7 @@ app.get('/setlang/:lang', (req, res) => {
   if (i18n.SUPPORTED.includes(req.params.lang)) {
     res.cookie('lang', req.params.lang, { maxAge: 365 * 24 * 3600 * 1000, sameSite: 'lax' });
   }
-  res.redirect(req.get('referer') || '/');
+  res.redirect(languageReturnPath(req));
 });
 
 // ---------- 前台 ----------
@@ -922,7 +983,7 @@ app.post('/api/progress', auth.requireLogin, csrf.protect, (req, res) => {
 // R2 未配置时返回 { enabled:false }，前端据此回退到普通表单（multer）上传。
 app.post('/api/uploads/presign', auth.requireApprovedAuthor, csrf.protect, async (req, res) => {
   try {
-    const { kind, contentType, originalName } = req.body || {};
+    const { kind = 'asset', contentType, originalName } = req.body || {};
     const size = Number(req.body && req.body.size ? req.body.size : 0);
     if (kind === 'audio') {
       if (size > AUDIO_MAX_BYTES) {
@@ -932,15 +993,13 @@ app.post('/api/uploads/presign', auth.requireApprovedAuthor, csrf.protect, async
         return res.status(400).json({ ok: false, error: '音频仅支持 mp3/m4a 格式。' });
       }
     }
-    const pattern = ALLOWED_TYPES[kind] || ALLOWED_TYPES.asset;
-    if (!contentType || !pattern.test(contentType)) {
-      return res.status(400).json({ ok: false, error: `不支持的文件类型（${kind || 'asset'}）：${contentType || ''}` });
+    if (!isAllowedMedia(kind, originalName, contentType)) {
+      return res.status(400).json({ ok: false, error: '不支持的文件类型。' });
     }
     if (!mediaStorage.R2_ENABLED) {
       return res.json({ ok: true, enabled: false }); // 前端回退到普通上传
     }
-    const folder = ['cover', 'audio', 'video', 'images', 'asset'].includes(kind) ? kind : 'media';
-    const presigned = await mediaStorage.presignPut({ folder, originalName, contentType });
+    const presigned = await mediaStorage.presignPut({ folder: kind, originalName, contentType });
     res.json({ ok: true, enabled: true, ...presigned });
   } catch (err) {
     appLog('error', 'presign failed', { error: err.message });
