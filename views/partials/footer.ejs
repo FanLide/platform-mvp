@@ -3,6 +3,11 @@
   <div class="container">
     <%= t('footer_tagline') %>
     <span class="muted"><%= t('footer_disclaimer') %></span>
+    <nav class="row footer-legal" aria-label="<%= t('legal_nav') %>">
+      <a href="/legal/tokushoho"><%= t('legal_tokushoho') %></a>
+      <a href="/legal/terms"><%= t('legal_terms') %></a>
+      <a href="/legal/privacy"><%= t('legal_privacy') %></a>
+    </nav>
   </div>
 </footer>
 <% if (typeof useRichTextEditor !== 'undefined' && useRichTextEditor) { %>

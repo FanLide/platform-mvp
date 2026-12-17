@@ -1,5 +1,6 @@
-<%- include('partials/header', { pageTitle: t('page_register') }) %>
 <%
+  const firstAdmin = mode !== 'regular';
+  const heading = t(firstAdmin ? 'reg_setup_title' : 'page_register');
   const wantsAuthorChecked = typeof wantsAuthor !== 'undefined' && wantsAuthor;
   const currentAuthorType = typeof authorType !== 'undefined' ? authorType : '';
   const currentAgeRange = typeof ageRange !== 'undefined' ? ageRange : '';
@@ -8,16 +9,38 @@
   const currentBio = typeof authorBio !== 'undefined' ? authorBio : '';
   const currentSampleUrl = typeof authorSampleUrl !== 'undefined' ? authorSampleUrl : '';
 %>
+<%- include('partials/header', { pageTitle: heading }) %>
+<% if (mode === 'closed') { %>
+  <section class="form">
+    <h1><%= heading %></h1>
+    <p class="muted"><%= t('reg_setup_unavailable') %></p>
+  </section>
+<% } else { %>
 <form class="form" method="post" action="/register">
-  <h1><%= t('page_register') %></h1>
-  <% if (error) { %><div class="err"><%= error %></div><% } %>
+  <h1><%= heading %></h1>
+  <% if (firstAdmin) { %>
+    <p class="muted"><%= t('reg_setup_intro') %></p>
+    <input type="hidden" name="firstAdmin" value="1" />
+  <% } %>
+  <% if (error) { %><div class="err" role="alert"><%= error %></div><% } %>
   <input type="hidden" name="next" value="<%= next %>" />
   <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-  <label><%= t('label_email') %></label><input name="email" type="email" required />
-  <label><%= t('label_name') %></label><input name="name" type="text" />
-  <label><%= t('label_invite_code') %></label><input name="inviteCode" type="text" value="<%= typeof inviteCode !== 'undefined' ? inviteCode : '' %>" />
-  <label><%= t('label_password') %></label><input name="password" type="password" required />
+  <label for="register-email"><%= t('label_email') %></label>
+  <input id="register-email" name="email" type="email" autocomplete="email" required />
+  <label for="register-name"><%= t('label_name') %></label>
+  <input id="register-name" name="name" type="text" autocomplete="nickname" />
+  <% if (!firstAdmin) { %>
+    <label for="register-invite"><%= t('label_invite_code') %></label>
+    <input id="register-invite" name="inviteCode" type="text" value="<%= inviteCode %>" />
+  <% } %>
+  <label for="register-password"><%= t('label_password') %></label>
+  <input id="register-password" name="password" type="password" autocomplete="new-password" required />
+  <% if (mode === 'token') { %>
+    <label for="admin-setup-token"><%= t('reg_setup_token') %></label>
+    <input id="admin-setup-token" name="adminSetupToken" type="password" autocomplete="off" required />
+  <% } %>
 
+  <% if (!firstAdmin) { %>
   <section class="register-author-option">
     <input class="register-author-toggle" id="wants-author-toggle" type="checkbox" name="wantsAuthor" value="1" <%= wantsAuthorChecked ? 'checked' : '' %>>
     <label class="register-author-summary" for="wants-author-toggle">
@@ -62,9 +85,10 @@
       <p class="muted"><%= t('reg_wants_author_note') %></p>
     </div>
   </section>
+  <% } %>
 
-  <p style="margin-top:16px"><button class="btn primary" style="width:100%"><%= t('btn_register') %></button></p>
-  <p class="muted"><%= t('reg_first_admin_note') %></p>
-  <p class="muted"><%= t('has_account') %> <a href="/login?next=<%= encodeURIComponent(next) %>"><%= t('link_login') %></a></p>
+  <p style="margin-top:16px"><button class="btn primary" style="width:100%"><%= t(firstAdmin ? 'reg_setup_submit' : 'btn_register') %></button></p>
+  <% if (!firstAdmin) { %><p class="muted"><%= t('has_account') %> <a href="/login?next=<%= encodeURIComponent(next) %>"><%= t('link_login') %></a></p><% } %>
 </form>
+<% } %>
 <%- include('partials/footer') %>

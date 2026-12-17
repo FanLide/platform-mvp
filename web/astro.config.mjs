@@ -19,6 +19,7 @@ const expressPaths = [
   '/verify-email', '/email-verification', '/forgot-password', '/reset-password',
   '/profile', '/creator', '/payment',
   '/author', '/admin',
+  '/legal',
   '/healthz', '/robots.txt', '/sitemap.xml', '/setlang',
 ];
 // 正则匹配：Astro 拥有 /library /history /work/:slug（展示页），

@@ -1,11 +1,13 @@
 if (process.env.NODE_ENV !== 'production') require('dotenv').config();
 const path = require('path');
 const fs = require('fs');
+const { createHash, timingSafeEqual } = require('node:crypto');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const mime = require('mime-types');
 const multer = require('multer');
 const markdown = require('./services/markdown');
+const legalPages = require('./services/legal');
 
 const db = require('./lib/db');
 const auth = require('./lib/auth');
@@ -814,6 +816,14 @@ app.get('/setlang/:lang', (req, res) => {
 });
 
 // ---------- 前台 ----------
+for (const [slug, document] of Object.entries(legalPages)) {
+  app.get(`/legal/${slug}`, (req, res) => res.render('legal', {
+    document,
+    metaDesc: res.locals.t('legal_draft'),
+    noindex: true,
+  }));
+}
+
 app.get('/', (req, res) => {
   const list = publicWorks();
   const audiobooks = list.filter((w) => workHasAudioBook(w.id));
@@ -1008,24 +1018,37 @@ app.post('/api/uploads/presign', auth.requireApprovedAuthor, csrf.protect, async
 });
 
 // ---------- 账户 ----------
-app.get('/register', (req, res) => res.render('register', {
-  error: null,
-  next: req.query.next || '/',
-  inviteCode: req.query.invite || req.query.inviteCode || '',
-  selectedGenres: [],
-  authorDisplayName: '',
-  authorBio: '',
-  authorSampleUrl: '',
-  authorTypes: AUTHOR_TYPES,
-  authorGenres: AUTHOR_GENRES,
-  ageRanges: AGE_RANGES,
-  noindex: true
-}));
+function setupTokenHash(value) {
+  return createHash('sha256').update(value).digest();
+}
+const setupToken = process.env.ADMIN_SETUP_TOKEN || '';
+const setupTokenDigest = setupToken.length >= 32 ? setupTokenHash(setupToken) : null;
+
+function registrationMode(data) {
+  if (data.users.length) return 'regular';
+  if (setupTokenDigest) return 'token';
+  if (setupToken || process.env.NODE_ENV === 'production') return 'closed';
+  return 'local';
+}
+
+app.get('/register', (req, res) => {
+  const mode = registrationMode(db.read());
+  res.status(mode === 'closed' ? 503 : 200).render('register', {
+    mode,
+    error: null,
+    next: safeLocalPath(req.query.next),
+    inviteCode: req.query.invite || req.query.inviteCode || '',
+    authorGenres: AUTHOR_GENRES,
+    noindex: true,
+  });
+});
 app.post('/register', csrf.protect, (req, res) => {
-  const { email, name, password } = req.body;
-  const nextUrl = safeLocalPath(req.body.next || '/', '/');
+  const { email, name, password, adminSetupToken } = req.body;
   const d = db.read();
-  const wantsAuthor = req.body.wantsAuthor === '1';
+  const mode = registrationMode(d);
+  const firstAdmin = mode !== 'regular';
+  const nextUrl = firstAdmin ? '/admin' : safeLocalPath(req.body.next);
+  const wantsAuthor = !firstAdmin && req.body.wantsAuthor === '1';
   const authorDisplayName = wantsAuthor ? (req.body.authorDisplayName || '').trim() : '';
   const authorBio = wantsAuthor ? (req.body.authorBio || '').trim() : '';
   const authorSampleUrl = wantsAuthor ? (req.body.authorSampleUrl || '').trim() : '';
@@ -1033,6 +1056,7 @@ app.post('/register', csrf.protect, (req, res) => {
   const authorGenres = wantsAuthor ? normalizeGenres(req.body.genres) : [];
   const ageRange = wantsAuthor ? normalizeAgeRange(req.body.ageRange) : '';
   const registerView = {
+    mode,
     next: nextUrl,
     inviteCode: req.body.inviteCode || '',
     wantsAuthor,
@@ -1042,11 +1066,17 @@ app.post('/register', csrf.protect, (req, res) => {
     authorDisplayName,
     authorBio,
     authorSampleUrl,
-    authorTypes: AUTHOR_TYPES,
     authorGenres: AUTHOR_GENRES,
-    ageRanges: AGE_RANGES,
     noindex: true
   };
+  if (mode === 'closed') return res.status(503).render('register', { ...registerView, error: null });
+  if (!firstAdmin && req.body.firstAdmin === '1') {
+    return res.status(409).render('register', { ...registerView, error: res.locals.t('reg_setup_complete') });
+  }
+  if (mode === 'token' && (typeof adminSetupToken !== 'string' ||
+    !timingSafeEqual(setupTokenDigest, setupTokenHash(adminSetupToken)))) {
+    return res.status(403).render('register', { ...registerView, error: res.locals.t('reg_setup_invalid') });
+  }
   if (!email || !password) return res.render('register', { ...registerView, error: res.locals.t('err_required_fields') });
   if (d.users.some((u) => u.email === email)) return res.render('register', { ...registerView, error: res.locals.t('err_email_taken') });
   
@@ -1056,13 +1086,13 @@ app.post('/register', csrf.protect, (req, res) => {
     }
   }
 
-  const inviter = (req.body.inviteCode || '').trim()
+  const inviter = !firstAdmin && (req.body.inviteCode || '').trim()
     ? d.users.find((u) => (u.inviteCode || '').toLowerCase() === String(req.body.inviteCode).trim().toLowerCase())
     : null;
   const user = {
     id: db.id(), email, name: name || email.split('@')[0],
     passHash: auth.hashPassword(password),
-    role: d.users.length === 0 ? 'admin' : 'user', // 第一个注册者=管理员
+    role: firstAdmin ? 'admin' : 'user',
     member: false,
     suspended: false,
     suspendedAt: null,
@@ -1147,7 +1177,7 @@ app.get('/verify-email/:token', (req, res) => {
   db.write(d);
   csrf.refresh(res);
   auth.setSession(res, user);
-  res.render('verify-email-result', { ok: true, error: null, noindex: true });
+  res.render('verify-email-result', { ok: true, error: null, verifiedAdmin: user.role === 'admin', noindex: true });
 });
 
 app.post('/email-verification/resend', auth.requireLogin, csrf.protect, (req, res) => {
@@ -2765,7 +2795,9 @@ if (require.main === module) {
   db.ready.then(() => {
     app.listen(PORT, () => {
       console.log(`内容平台 MVP 运行中： http://localhost:${PORT}`);
-      console.log(`提示：第一个注册的账号将自动成为管理员，可进入 /admin 上传内容。`);
+      const mode = registrationMode(db.read());
+      if (mode === 'closed') console.log('首次注册尚未启用：请配置 ADMIN_SETUP_TOKEN 后重启。');
+      else if (mode !== 'regular') console.log('首次启动：访问 /register 创建管理员账号。');
       console.log(`存储：${db.USE_POSTGRES ? 'Postgres' : 'JSON 文件'}；媒体：${mediaStorage.R2_ENABLED ? 'Cloudflare R2（图片/音频）' : '本地上传目录'}`);
     });
   }).catch((err) => {

@@ -2037,6 +2037,10 @@ footer.foot {
   padding: 24px 0;
 }
 
+.footer-legal { margin-top: 8px; }
+.legal-document { max-width: 720px; margin: 40px auto; line-height: 1.7; }
+.legal-document p { margin: 0 0 12px; }
+
 /* ─── Table ──────────────────────────────────────────────────────── */
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }

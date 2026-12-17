@@ -4,7 +4,10 @@
   <% if (ok) { %>
     <h1 style="border:none"><%= t('verify_email_success_title') %></h1>
     <p class="muted"><%= t('verify_email_success_text') %></p>
-    <p style="margin-top:18px"><a class="btn primary" href="/profile"><%= t('back_to_profile') %></a></p>
+    <p class="row" style="justify-content:center;margin-top:18px">
+      <% if (verifiedAdmin) { %><a class="btn primary" href="/admin"><%= t('nav_admin') %></a><% } %>
+      <a class="btn <%= verifiedAdmin ? 'ghost' : 'primary' %>" href="/profile"><%= t('back_to_profile') %></a>
+    </p>
   <% } else { %>
     <h1 style="border:none"><%= t('verify_email_fail_title') %></h1>
     <p class="err"><%= error %></p>

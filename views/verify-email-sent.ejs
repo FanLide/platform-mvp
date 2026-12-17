@@ -21,7 +21,7 @@
       </form>
     <% } %>
     <div class="row" style="justify-content:center;gap:12px">
-      <a class="btn primary" href="<%= next %>"><%= t('btn_continue_browsing') %></a>
+      <a class="btn primary" href="<%= next %>"><%= t(next === '/admin' && currentUser?.role === 'admin' ? 'nav_admin' : 'btn_continue_browsing') %></a>
       <a class="btn ghost" href="/profile"><%= t('nav_profile') %></a>
     </div>
   </div>

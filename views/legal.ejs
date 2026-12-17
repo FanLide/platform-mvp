@@ -1,0 +1,14 @@
+<%- include('partials/header', { pageTitle: document.title }) %>
+<article class="legal-document">
+  <h1 lang="ja"><%= document.title %></h1>
+  <p class="muted"><%= t('legal_draft') %></p>
+  <div lang="ja">
+    <% for (const [heading, body] of document.sections) { %>
+      <section>
+        <h2><%= heading %></h2>
+        <p><%= body %></p>
+      </section>
+    <% } %>
+  </div>
+</article>
+<%- include('partials/footer') %>
